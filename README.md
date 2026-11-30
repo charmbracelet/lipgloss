@@ -1,5 +1,14 @@
 # Lip Gloss
 
+> [!WARNING]
+>
+> This module path is deprecated and will not receive further updates. Use
+> [`charm.land/lipgloss/v2`](https://pkg.go.dev/charm.land/lipgloss/v2) instead:
+>
+> ```bash
+> go get charm.land/lipgloss/v2@latest
+> ```
+
 <p>
     <a href="https://stuff.charm.sh/lipgloss/lipgloss-mascot-2k.png"><img width="340" alt="Lip Gloss title treatment" src="https://github.com/charmbracelet/lipgloss/assets/25087/147cadb1-4254-43ec-ae6b-8d6ca7b029a1"></a><br>
     <a href="https://github.com/charmbracelet/lipgloss/releases"><img src="https://img.shields.io/github/release/charmbracelet/lipgloss.svg" alt="Latest Release"></a>
