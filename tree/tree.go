@@ -309,7 +309,7 @@ func (t *Tree) ItemStyle(style lipgloss.Style) *Tree {
 // For example:
 //
 //	t := tree.New().
-//		ItemStyleFunc(func(_ tree.Data, i int) lipgloss.Style {
+//		ItemStyleFunc(func(_ tree.Children, i int) lipgloss.Style {
 //			if selected == i {
 //				return lipgloss.NewStyle().Foreground(hightlightColor)
 //			}
