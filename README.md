@@ -576,14 +576,14 @@ table.New().Border(lipgloss.ASCIIBorder())
 ```
 
 ```
-+----------+--------------+-----------+
++ ----------+--------------+-----------+
 | LANGUAGE |    FORMAL    | INFORMAL  |
-+----------+--------------+-----------+
++ ----------+--------------+-----------+
 | Chinese  | Nǐn hǎo      | Nǐ hǎo    |
 | French   | Bonjour      | Salut     |
 | Russian  | Zdravstvuyte | Privet    |
 | Spanish  | Hola         | ¿Qué tal? |
-+----------+--------------+-----------+
++ ----------+--------------+-----------+
 ```
 
 For more on tables see [the docs][docs] and [examples](https://github.com/charmbracelet/lipgloss/tree/master/examples/table).
@@ -985,7 +985,7 @@ We’d love to hear your thoughts on this project. Feel free to drop us a note!
 
 [MIT](https://github.com/charmbracelet/lipgloss/raw/master/LICENSE)
 
----
+- --
 
 Part of [Charm](https://charm.land).
 
