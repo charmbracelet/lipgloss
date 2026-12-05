@@ -4,7 +4,7 @@ This guide covers migrating from Lip Gloss v1 (`github.com/charmbracelet/lipglos
 to Lip Gloss v2 (`charm.land/lipgloss/v2`). It is written for both humans and
 LLMs performing automated migrations.
 
----
+- --
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ LLMs performing automated migrations.
 11. [Removed APIs](#removed-apis)
 12. [Quick Reference Table](#quick-reference-table)
 
----
+- --
 
 ## Quick Start
 
@@ -67,9 +67,9 @@ lipgloss.Println(s)
 This ensures colors are automatically downsampled. If you're using Bubble Tea
 v2, this step is unnecessary — Bubble Tea handles it for you.
 
-**That's the quick path.** Read on for the full migration details.
+* *That's the quick path.** Read on for the full migration details.
 
----
+- --
 
 ## Module Path
 
@@ -83,7 +83,7 @@ import "github.com/charmbracelet/lipgloss"
 import "charm.land/lipgloss/v2"
 ```
 
-**Install:**
+* *Install:**
 
 ```bash
 go get charm.land/lipgloss/v2
@@ -103,13 +103,13 @@ import "charm.land/lipgloss/v2/tree"
 import "charm.land/lipgloss/v2/list"
 ```
 
-**Search-and-replace pattern:**
+* *Search-and-replace pattern:**
 
 ```
 github.com/charmbracelet/lipgloss → charm.land/lipgloss/v2
 ```
 
----
+- --
 
 ## Color System
 
@@ -146,7 +146,7 @@ func (s Style) Background(c color.Color) Style
 func (s Style) BorderForeground(c ...color.Color) Style
 ```
 
-**Migration:** Replace every `lipgloss.TerminalColor` with `color.Color` and
+* *Migration:** Replace every `lipgloss.TerminalColor` with `color.Color` and
 add `import "image/color"`.
 
 ### `ANSIColor` is now an alias
@@ -211,7 +211,7 @@ color := complete(lipgloss.Color("5"), lipgloss.Color("200"), lipgloss.Color("#f
 Note that `compat.AdaptiveColor` and friends take `color.Color` values for
 their fields, not strings.
 
----
+- --
 
 ## Renderer Removal
 
@@ -229,10 +229,10 @@ lipgloss.SetColorProfile(p)
 renderer.NewStyle()
 ```
 
-**In v2, `Style` is a plain value type.** There is no renderer. Color
+* *In v2, `Style` is a plain value type.** There is no renderer. Color
 downsampling is handled at the output layer (see next section).
 
-**Migration:**
+* *Migration:**
 
 - Replace `lipgloss.DefaultRenderer().NewStyle()` with `lipgloss.NewStyle()`.
 - Replace `renderer.NewStyle()` with `lipgloss.NewStyle()`.
@@ -240,7 +240,7 @@ downsampling is handled at the output layer (see next section).
 - Remove calls to `SetColorProfile` — use `colorprofile.Detect` at the output
   layer instead.
 
----
+- --
 
 ## Printing and Color Downsampling
 
@@ -275,7 +275,7 @@ lipgloss.Writer = colorprofile.NewWriter(os.Stderr, os.Environ())
 
 No changes needed. Bubble Tea v2 handles downsampling internally.
 
----
+- --
 
 ## Background Detection and Adaptive Colors
 
@@ -329,7 +329,7 @@ func newStyles(bgIsDark bool) styles {
 }
 ```
 
----
+- --
 
 ## Whitespace Options
 
@@ -352,7 +352,7 @@ lipgloss.Place(width, height, hPos, vPos, str,
 )
 ```
 
----
+- --
 
 ## Underline
 
@@ -377,7 +377,7 @@ s := lipgloss.NewStyle().
 Internally, `Underline(true)` is equivalent to `UnderlineStyle(UnderlineSingle)`
 and `Underline(false)` is equivalent to `UnderlineStyle(UnderlineNone)`.
 
----
+- --
 
 ## Style API Changes
 
@@ -417,7 +417,7 @@ fg := s.GetForeground() // returns color.Color
 Each has a corresponding `Get*`, `Unset*`, and where applicable `Get*`
 accessor.
 
----
+- --
 
 ## Tree Subpackage
 
@@ -438,7 +438,7 @@ New methods:
   indentation.
 - `Width(int)` — set tree width for padding.
 
----
+- --
 
 ## Removed APIs
 
@@ -465,7 +465,7 @@ removed symbol and its replacement.
 | `WithWhitespaceBackground(c)` | `WithWhitespaceStyle(s)` |
 | `renderer.NewStyle()` | `lipgloss.NewStyle()` |
 
----
+- --
 
 ## Quick Reference Table
 
@@ -485,7 +485,7 @@ A side-by-side summary for common patterns:
 | Whitespace styling | `WithWhitespaceForeground(c)` | `WithWhitespaceStyle(lipgloss.NewStyle().Foreground(c))` |
 | Underline | `s.Underline(true)` | `s.Underline(true)` or `s.UnderlineStyle(lipgloss.UnderlineCurly)` |
 
----
+- --
 
 ## Feedback
 
@@ -495,7 +495,7 @@ Questions, issues, or feedback:
 - [Matrix](https://charm.land/matrix)
 - [Email](mailto:vt100@charm.land)
 
----
+- --
 
 Part of [Charm](https://charm.land).
 
