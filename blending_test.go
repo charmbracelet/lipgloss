@@ -325,6 +325,60 @@ func TestBlend2DEdgeCases(t *testing.T) {
 	})
 }
 
+func TestBlend2DGradientEndpoints(t *testing.T) {
+	red := color.RGBA{R: 255, A: 255}
+	blue := color.RGBA{B: 255, A: 255}
+	tests := []struct {
+		name          string
+		width, height int
+		angle         float64
+		first, last   int
+	}{
+		{"horizontal", 2, 2, 0, 0, 1},
+		{"vertical", 2, 2, 90, 2, 0},
+		{"reverse-horizontal", 2, 2, 180, 1, 0},
+		{"reverse-vertical", 2, 2, 270, 0, 2},
+		{"diagonal", 5, 3, 45, 10, 4},
+		{"reverse-diagonal", 5, 3, 225, 4, 10},
+		{"normalized-angle", 2, 2, 450, 2, 0},
+		{"negative-angle", 2, 2, -90, 0, 2},
+		{"single-row", 5, 1, 0, 0, 4},
+		{"single-column", 1, 5, 270, 0, 4},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := Blend2D(tt.width, tt.height, tt.angle, red, blue)
+			expectColorMatches(t, got[tt.first], red)
+			expectColorMatches(t, got[tt.last], blue)
+		})
+	}
+}
+
+func TestBlend2DPerpendicularGradient(t *testing.T) {
+	red := color.RGBA{R: 255, A: 255}
+	blue := color.RGBA{B: 255, A: 255}
+	middle := Blend1D(5, red, blue)[2]
+	tests := []struct {
+		name          string
+		width, height int
+		angle         float64
+		want          color.Color
+	}{
+		{"single-row", 5, 1, 90, middle},
+		{"single-column", 1, 5, 0, middle},
+		{"single-cell", 1, 1, 45, red},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			for _, got := range Blend2D(tt.width, tt.height, tt.angle, red, blue) {
+				expectColorMatches(t, got, tt.want)
+			}
+		})
+	}
+}
+
 func BenchmarkBlend1D(b *testing.B) {
 	stops := []color.Color{
 		hex("#FF0000"), // Red
