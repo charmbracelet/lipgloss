@@ -567,3 +567,42 @@ func TestTreeOffsetClampsNegative(t *testing.T) {
 		}
 	}
 }
+
+func TestTreeWidthMultilineItem(t *testing.T) {
+	tr := tree.New().
+		Width(12).
+		Child("a\nbb", "c", tree.Root("d").Child("e\nff"))
+
+	want := strings.Join([]string{
+		"├── a       ",
+		"│   bb      ",
+		"├── c       ",
+		"└── d       ",
+		"    └── e   ",
+		"        ff  ",
+	}, "\n")
+	if got := tr.String(); got != want {
+		t.Errorf("want:\n%q\ngot:\n%q", want, got)
+	}
+
+	// A multiline prefix makes a one-line item span several rows too.
+	tr = tree.New().
+		Width(10).
+		Enumerator(func(_ tree.Children, i int) string {
+			if i == 1 {
+				return "│\n│"
+			}
+			return "-"
+		}).
+		Child("a", "b", "c")
+
+	want = strings.Join([]string{
+		"- a       ",
+		"│ b       ",
+		"│         ",
+		"- c       ",
+	}, "\n")
+	if got := tr.String(); got != want {
+		t.Errorf("want:\n%q\ngot:\n%q", want, got)
+	}
+}
