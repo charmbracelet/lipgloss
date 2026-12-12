@@ -61,7 +61,7 @@ type Filter struct {
 	filter func(index int) bool
 }
 
-// NewFilter initializes a new Filter.
+// NewFilter returns a Filter that includes all items until a predicate is set.
 func NewFilter(data Children) *Filter {
 	return &Filter{data: data}
 }
@@ -69,6 +69,10 @@ func NewFilter(data Children) *Filter {
 // At returns the item at the given index.
 // The index is relative to the filtered results.
 func (m *Filter) At(index int) Node {
+	if m.filter == nil {
+		return m.data.At(index)
+	}
+
 	j := 0
 	for i := range m.data.Length() {
 		if m.filter(i) {
@@ -83,6 +87,7 @@ func (m *Filter) At(index int) Node {
 }
 
 // Filter uses a filter function to set a condition that all the data must satisfy to be in the Tree.
+// Pass nil to include all items again.
 func (m *Filter) Filter(f func(index int) bool) *Filter {
 	m.filter = f
 	return m
@@ -90,6 +95,10 @@ func (m *Filter) Filter(f func(index int) bool) *Filter {
 
 // Length returns the number of children in the tree.
 func (m *Filter) Length() int {
+	if m.filter == nil {
+		return m.data.Length()
+	}
+
 	j := 0
 	for i := range m.data.Length() {
 		if m.filter(i) {
