@@ -408,12 +408,13 @@ content:
 
 ```go
 // Create some layers.
-a := lipgloss.NewLayer(pickles).X(4).Y(2).Z(1)
-b := lipgloss.NewLayer(bitterMelon).X(22).Y(1)
-c := lipgloss.NewLayer(sriracha).X(11).Y(7)
+a := lipgloss.NewLayer("Pickles").X(4).Y(1).Z(1)
+b := lipgloss.NewLayer("Bitter Melon")
+c := lipgloss.NewLayer("Sriracha").X(9).Y(2)
 
 // Composite 'em and render.
-output := compositor.Compose(a, b, c).Render()
+output := lipgloss.NewCompositor(a, b, c).Render()
+lipgloss.Println(output)
 ```
 
 For a more thorough example, see [the canvas
