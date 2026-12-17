@@ -791,3 +791,67 @@ func BenchmarkStyleRender(b *testing.B) {
 		})
 	}
 }
+
+// cellBackgrounds returns the active background sequence for every visible
+// cell on a rendered line.
+func cellBackgrounds(line string) []string {
+	var bgs []string
+	var cur string
+	for i := 0; i < len(line); {
+		if line[i] == 0x1b && i+1 < len(line) && line[i+1] == '[' {
+			j := i + 2
+			for j < len(line) && (line[j] < 0x40 || line[j] > 0x7e) {
+				j++
+			}
+			if j < len(line) {
+				end := j + 1
+				seq := line[i:end]
+				switch {
+				case seq == "\x1b[m" || seq == "\x1b[0m":
+					cur = ""
+				case strings.HasPrefix(seq, "\x1b[48;"):
+					cur = seq
+				}
+				i = end
+				continue
+			}
+		}
+		bgs = append(bgs, cur)
+		i++
+	}
+	return bgs
+}
+
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderNestedStyledContentKeepsOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	redStyle := NewStyle().Background(Color("#FF0000")).Width(10)
+	greenStyle := NewStyle().Background(Color("#00FF00")).Width(10)
+	outerStyle := NewStyle().Width(40).Background(Color("#0000FF"))
+
+	out := outerStyle.Render(JoinHorizontal(Left,
+		greenStyle.Render("left text"),
+		redStyle.Render("multi\nline\ncenter\ntext"),
+		greenStyle.Render("right text"),
+	))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+	const greenSeq = "\x1b[48;2;0;255;0m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 40 {
+			t.Fatalf("line %d: got %d cells, want 40", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg == "" {
+				t.Fatalf("line %d cell %d has no background: %q", i, x, line)
+			}
+			if bg != blueSeq && bg != redSeq && bg != greenSeq {
+				t.Fatalf("line %d cell %d unexpected background %q", i, x, bg)
+			}
+		}
+	}
+}
