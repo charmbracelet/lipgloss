@@ -465,10 +465,7 @@ func (s Style) Render(strs ...string) string {
 
 	// Padding
 	if !inline { //nolint:nestif
-		padChar := s.paddingChar
-		if padChar == 0 {
-			padChar = ' '
-		}
+		padChar := s.GetPaddingChar()
 		if leftPadding > 0 {
 			var st *ansi.Style
 			if colorWhitespace || styleWhitespace {
