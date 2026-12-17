@@ -222,3 +222,34 @@ func maxRuneWidthOld(str string) int {
 
 	return width
 }
+
+func TestBorderRendersEachEnabledSide(t *testing.T) {
+	tests := []struct {
+		name  string
+		style Style
+		want  string
+	}{
+		{
+			name:  "all sides",
+			style: NewStyle().Border(NormalBorder()).Width(6),
+			want:  "┌────┐\n│hi  │\n└────┘",
+		},
+		{
+			name:  "left disabled",
+			style: NewStyle().Border(NormalBorder()).BorderLeft(false).Width(6),
+			want:  "─────┐\nhi   │\n─────┘",
+		},
+		{
+			name:  "custom edges are drawn as given",
+			style: NewStyle().Border(Border{Left: ">", Right: "<", Top: "-", Bottom: "-"}).Width(6),
+			want:  " ---- \n>hi  <\n ---- ",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.style.Render("hi"); got != tt.want {
+				t.Errorf("expected:\n%q\ngot:\n%q", tt.want, got)
+			}
+		})
+	}
+}
