@@ -855,3 +855,40 @@ func TestRenderNestedStyledContentKeepsOuterBackground(t *testing.T) {
 		}
 	}
 }
+
+// The same problem shows up when JoinHorizontal fills in the missing lines
+// of a shorter block with plain spaces: those gaps are unstyled text which
+// follows a reset, so they must pick up the outer background again.
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderJoinedBlocksKeepOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	redStyle := NewStyle().Background(Color("#FF0000")).Width(10)
+	greenStyle := NewStyle().Background(Color("#00FF00")).Width(10)
+	outerStyle := NewStyle().Width(40).Background(Color("#0000FF"))
+
+	out := outerStyle.Render(JoinHorizontal(Center,
+		redStyle.Render("multi\nline"),
+		greenStyle.Render("left text"),
+		redStyle.Render("multi\nline"),
+	))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+	const greenSeq = "\x1b[48;2;0;255;0m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 40 {
+			t.Fatalf("line %d: got %d cells, want 40", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg == "" {
+				t.Fatalf("line %d cell %d has no background: %q", i, x, line)
+			}
+			if bg != blueSeq && bg != redSeq && bg != greenSeq {
+				t.Fatalf("line %d cell %d unexpected background %q", i, x, bg)
+			}
+		}
+	}
+}
