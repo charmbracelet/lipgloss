@@ -1714,3 +1714,19 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 		t.Errorf("nil data without headers rendered %q, want empty output", got)
 	}
 }
+
+func TestTableVisibleRowsWithNilData(t *testing.T) {
+	t.Parallel()
+	table := New().Headers("a").Row("b")
+	// Render once so lastVisibleRowIndex becomes -2 (all rows visible).
+	_ = table.String()
+	table.Data(nil)
+	if got := table.VisibleRows(); got != 0 {
+		t.Errorf("VisibleRows() = %d, want 0", got)
+	}
+	// Rendering the nil-data table again must keep reporting no visible rows.
+	_ = table.String()
+	if got := table.VisibleRows(); got != 0 {
+		t.Errorf("VisibleRows() after re-render = %d, want 0", got)
+	}
+}
