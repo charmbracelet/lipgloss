@@ -161,9 +161,13 @@ func Blend2D(width, height int, angle float64, stops ...color.Color) []color.Col
 	// Pre-calculate sin and cos.
 	cosAngle := math.Cos(angleRad)
 	sinAngle := math.Sin(angleRad)
+	if math.Mod(angle, 90) == 0 {
+		cosAngle = math.Round(cosAngle)
+		sinAngle = math.Round(sinAngle)
+	}
 
-	// Calculate diagonal length for proper gradient mapping.
-	diagonalLength := math.Sqrt(float64(width*width + height*height))
+	// Project the rectangle onto the gradient direction so both stops are reached.
+	gradientSpan := float64(width-1)*math.Abs(cosAngle) + float64(height-1)*math.Abs(sinAngle)
 
 	// Pre-calculate gradient length for index calculation.
 	gradientLen := float64(len(diagonalGradient) - 1)
@@ -178,12 +182,13 @@ func Blend2D(width, height int, angle float64, stops ...color.Color) []color.Col
 
 			rotX := dx*cosAngle - dy*sinAngle // Rotate the point by the angle.
 
-			// Map the rotated position to the gradient. Normalize to 0-1 range based on
-			// the diagonal length.
-			gradientPos := clamp((rotX+diagonalLength/2.0)/diagonalLength, 0, 1)
+			gradientPos := 0.5
+			if gradientSpan > 0 {
+				gradientPos = clamp(rotX/gradientSpan+0.5, 0, 1)
+			}
 
-			// Calculate the index in the gradient.
-			gradientIndex := int(gradientPos * gradientLen)
+			// Sample the nearest color, including endpoints despite floating-point error.
+			gradientIndex := int(math.Round(gradientPos * gradientLen))
 			if gradientIndex >= len(diagonalGradient) {
 				gradientIndex = len(diagonalGradient) - 1
 			}
