@@ -580,6 +580,22 @@ func TestCarriageReturnInRender(t *testing.T) {
 	}
 }
 
+func TestInlineIgnoresWidth(t *testing.T) {
+	inline := NewStyle().Width(20).Inline(true)
+	if got := inline.Render("hello"); got != "hello" {
+		t.Errorf("inline: got %q, want %q", got, "hello")
+	}
+
+	// MaxWidth should truncate the content even with right alignment.
+	if got := inline.Align(Right).MaxWidth(5).Render("hello world"); got != "hello" {
+		t.Errorf("right-aligned inline: got %q, want %q", got, "hello")
+	}
+
+	if got := Width(inline.Inline(false).Render("hello")); got != 20 {
+		t.Errorf("block: got width %d, want 20", got)
+	}
+}
+
 func TestWidth(t *testing.T) {
 	tests := []struct {
 		name  string
