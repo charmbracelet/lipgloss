@@ -274,13 +274,74 @@ func (c *Compositor) Bounds() image.Rectangle {
 	return c.bounds
 }
 
-// Draw draws all layers onto the given [uv.Screen] in z-index order.
+// Draw draws layers onto the given [uv.Screen] in z-index order.
+// The area clips the drawing. Layer positions use screen coordinates.
 func (c *Compositor) Draw(scr uv.Screen, area image.Rectangle) {
+	screenBounds := scr.Bounds()
+	area = area.Intersect(screenBounds)
+	if area.Empty() {
+		return
+	}
+	if area != screenBounds {
+		scr = &clippedScreen{Screen: scr, area: area}
+	}
 	for _, cl := range c.layers {
 		if cl.bounds.Overlaps(area) {
 			cl.layer.Draw(scr, cl.bounds)
 		}
 	}
+}
+
+type clippedScreen struct {
+	uv.Screen
+	area         image.Rectangle
+	rejectedCell image.Point
+	rejected     bool
+}
+
+func (s *clippedScreen) Bounds() image.Rectangle { return s.area }
+
+func (s *clippedScreen) CellAt(x, y int) *uv.Cell {
+	p := image.Pt(x, y)
+	if !p.In(s.area) || (s.rejected && p == s.rejectedCell) {
+		return nil
+	}
+	return s.Screen.CellAt(x, y)
+}
+
+func (s *clippedScreen) SetCell(x, y int, cell *uv.Cell) {
+	s.rejected = false
+	p := image.Pt(x, y)
+	if !p.In(s.area) {
+		return
+	}
+	width := 1
+	if cell != nil {
+		width = max(1, cell.Width)
+	}
+	if width > s.area.Max.X-x || !s.canReplace(x, y) ||
+		(width > 1 && !s.canReplace(x+width-1, y)) {
+		// StyledString may read back the last cell to append a combining mark.
+		s.rejectedCell = p
+		s.rejected = true
+		return
+	}
+	s.Screen.SetCell(x, y, cell)
+}
+
+// canReplace checks that overwriting a cell won't clear part of a wide cell
+// outside the viewport. A zero-width cell is a continuation of the cell to its left.
+func (s *clippedScreen) canReplace(x, y int) bool {
+	for ; x >= s.area.Min.X; x-- {
+		prev := s.Screen.CellAt(x, y)
+		if prev == nil {
+			return true
+		}
+		if prev.Width != 0 {
+			return prev.Width <= s.area.Max.X-x
+		}
+	}
+	return false
 }
 
 // Hit performs a hit test at the given (x, y) coordinates. If a layer is hit,
