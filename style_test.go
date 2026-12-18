@@ -791,3 +791,20 @@ func BenchmarkStyleRender(b *testing.B) {
 		})
 	}
 }
+
+func TestBorderStyleSetsSides(t *testing.T) {
+	s := NewStyle().
+		BorderStyle(Border{Left: "   new             "}).
+		BorderForeground(Color("#FFA500"))
+
+	if !s.isSet(borderLeftKey) {
+		t.Fatalf("expected the left border to be set, got: %#v, but the left border is: %#v", s.isSet(borderLeftKey), s.borderStyle.Left)
+	}
+	requireTrue(t, s.GetBorderLeft())
+	requireTrue(t, s.GetBorderTop())
+	requireTrue(t, s.GetBorderRight())
+	requireTrue(t, s.GetBorderBottom())
+
+	s2 := NewStyle().BorderLeft(false).BorderStyle(NormalBorder())
+	requireFalse(t, s2.GetBorderLeft())
+}

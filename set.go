@@ -522,6 +522,15 @@ func (s Style) Border(b Border, sides ...bool) Style {
 //	lipgloss.NewStyle().BorderStyle(lipgloss.ThickBorder())
 func (s Style) BorderStyle(b Border) Style {
 	s.set(borderStyleKey, b)
+
+	if !s.isSet(borderTopKey) && !s.isSet(borderRightKey) &&
+		!s.isSet(borderBottomKey) && !s.isSet(borderLeftKey) {
+		s.set(borderTopKey, true)
+		s.set(borderRightKey, true)
+		s.set(borderBottomKey, true)
+		s.set(borderLeftKey, true)
+	}
+
 	return s
 }
 
