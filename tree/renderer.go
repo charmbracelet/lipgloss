@@ -131,8 +131,11 @@ func (r *renderer) render(node Node, root bool, prefix string) string {
 		)
 
 		// If the line is shorter than the desired width, we pad it with spaces.
+		// JoinHorizontal gives every row of a multiline item the same width, so
+		// every row gets the same padding.
 		if pad := r.width - lipgloss.Width(line); pad > 0 {
-			line = line + itemStyle.Render(strings.Repeat(" ", pad))
+			padding := itemStyle.Render(strings.Repeat(" ", pad))
+			line = strings.ReplaceAll(line, "\n", padding+"\n") + padding
 		}
 		strs = append(
 			strs,
