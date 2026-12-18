@@ -68,12 +68,13 @@ type Filter struct {
 	filter func(row int) bool
 }
 
-// NewFilter initializes a new Filter.
+// NewFilter returns a Filter that includes all items until a predicate is set.
 func NewFilter(data Data) *Filter {
 	return &Filter{data: data}
 }
 
 // Filter applies the given filter function to the data.
+// Pass nil to include all items again.
 func (m *Filter) Filter(f func(row int) bool) *Filter {
 	m.filter = f
 	return m
@@ -81,6 +82,10 @@ func (m *Filter) Filter(f func(row int) bool) *Filter {
 
 // At returns the row at the given index.
 func (m *Filter) At(row, cell int) string {
+	if m.filter == nil {
+		return m.data.At(row, cell)
+	}
+
 	j := 0
 	for i := range m.data.Rows() {
 		if m.filter(i) {
@@ -102,6 +107,10 @@ func (m *Filter) Columns() int {
 
 // Rows returns the number of rows in the table.
 func (m *Filter) Rows() int {
+	if m.filter == nil {
+		return m.data.Rows()
+	}
+
 	j := 0
 	for i := range m.data.Rows() {
 		if m.filter(i) {

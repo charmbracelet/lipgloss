@@ -569,6 +569,27 @@ func TestTableWidths(t *testing.T) {
 	golden.RequireEqual(t, []byte(table.String()))
 }
 
+func TestFilterWithoutPredicate(t *testing.T) {
+	filter := NewFilter(NewStringData().Item("A").Item("B"))
+	check := func() {
+		t.Helper()
+		if got := filter.Rows(); got != 2 {
+			t.Errorf("want 2 items, got %d", got)
+		}
+		if got := filter.At(0, 0); got != "A" {
+			t.Errorf("want A, got %v", got)
+		}
+	}
+
+	check()
+	filter.Filter(func(i int) bool { return i == 1 })
+	if got := filter.Rows(); got != 1 {
+		t.Errorf("want 1 item, got %d", got)
+	}
+	filter.Filter(nil)
+	check()
+}
+
 func TestFilter(t *testing.T) {
 	data := NewStringData().
 		Item("Chinese", "Nǐn hǎo", "Nǐ hǎo").
