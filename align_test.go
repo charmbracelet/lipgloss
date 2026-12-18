@@ -1,6 +1,9 @@
 package lipgloss
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestAlignTextVertical(t *testing.T) {
 	tests := []struct {
@@ -30,6 +33,13 @@ func TestAlignTextVertical(t *testing.T) {
 
 		{str: "Foo\nBar\nBaz", pos: Center, height: 9, want: "\n\n\nFoo\nBar\nBaz\n\n\n"},
 		{str: "Foo\nBar\nBaz", pos: Center, height: 10, want: "\n\n\nFoo\nBar\nBaz\n\n\n\n"},
+
+		{str: "Foo", pos: 0.25, height: 5, want: "\nFoo\n\n\n"},
+		{str: "Foo", pos: 0.75, height: 5, want: "\n\n\nFoo\n"},
+		{str: "Foo\nBar", pos: 0.2, height: 5, want: "\nFoo\nBar\n\n"},
+		{str: "Foo", pos: 1.5, height: 3, want: "\n\nFoo"},
+		{str: "Foo", pos: -1, height: 3, want: "Foo\n\n"},
+		{str: "Foo", pos: Position(math.NaN()), height: 3, want: "Foo\n\n"},
 	}
 
 	for _, test := range tests {
