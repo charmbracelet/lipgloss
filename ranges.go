@@ -1,16 +1,31 @@
 package lipgloss
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
 )
 
-// StyleRanges applying styling to ranges in a string. Existing styles will be
-// taken into account. Ranges should not overlap.
+// StyleRanges applies styling to ranges in a string, taking existing styles
+// into account. Ranges may be supplied in any order, but non-empty ranges must
+// not overlap. An empty range may add styled output at its position, but is
+// ignored if it falls strictly inside a non-empty range.
 func StyleRanges(s string, ranges ...Range) string {
 	if len(ranges) == 0 {
 		return s
+	}
+
+	compareRanges := func(a, b Range) int {
+		if c := cmp.Compare(a.Start, b.Start); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.End, b.End)
+	}
+	if !slices.IsSortedFunc(ranges, compareRanges) {
+		ranges = slices.Clone(ranges)
+		slices.SortStableFunc(ranges, compareRanges)
 	}
 
 	var buf strings.Builder
@@ -20,6 +35,9 @@ func StyleRanges(s string, ranges ...Range) string {
 	// Use Truncate and TruncateLeft to style match.MatchedIndexes without
 	// losing the original option style:
 	for _, rng := range ranges {
+		if rng.Start == rng.End && rng.Start < lastIdx {
+			continue
+		}
 		// Add the text before this match
 		if rng.Start > lastIdx {
 			buf.WriteString(ansi.Cut(s, lastIdx, rng.Start))
