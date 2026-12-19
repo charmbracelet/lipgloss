@@ -288,9 +288,9 @@ func (s Style) Width(i int) Style {
 	return s
 }
 
-// Height sets the height of the block before applying margins. If the height of
-// the text block is less than this value after applying padding (or not), the
-// block will be set to this height.
+// Height sets the minimum height of the styled block, including vertical
+// padding and any borders, but excluding margins. Taller content is not
+// truncated; use MaxHeight to limit the rendered height.
 func (s Style) Height(i int) Style {
 	s.set(heightKey, i)
 	return s
