@@ -1,6 +1,7 @@
 package lipgloss
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"slices"
@@ -229,7 +230,7 @@ func (c *Compositor) flatten() {
 
 	// Sort by absolute z-index (lowest to highest for drawing)
 	slices.SortFunc(c.layers, func(a, b compositeLayer) int {
-		return a.layer.z - b.layer.z
+		return cmp.Compare(a.layer.z, b.layer.z)
 	})
 
 	// Calculate overall bounds
