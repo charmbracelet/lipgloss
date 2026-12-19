@@ -13,7 +13,7 @@ import (
 type Layer struct {
 	id            string
 	content       string
-	width, height int
+	width, height int // Size of the layer's own content.
 	x, y, z       int
 	layers        []*Layer
 }
@@ -32,14 +32,20 @@ func (l *Layer) GetContent() string {
 	return l.content
 }
 
-// Width returns the width of the Layer.
+// Width returns the width of the layer and its descendants.
 func (l *Layer) Width() int {
-	return l.width
+	if len(l.layers) == 0 {
+		return l.width
+	}
+	return l.boundsWithOffset(0, 0).Dx()
 }
 
-// Height returns the height of the Layer.
+// Height returns the height of the layer and its descendants.
 func (l *Layer) Height() int {
-	return l.height
+	if len(l.layers) == 0 {
+		return l.height
+	}
+	return l.boundsWithOffset(0, 0).Dy()
 }
 
 // GetID returns the ID of the Layer.
@@ -94,9 +100,10 @@ func (l *Layer) AddLayers(layers ...*Layer) *Layer {
 		}
 		l.layers = append(l.layers, layer)
 	}
-	area := l.boundsWithOffset(0, 0)
-	l.width = area.Dx()
-	l.height = area.Dy()
+	// Children can move independently. Cache only the immutable content size.
+	if l.height == 0 {
+		l.width, l.height = Size(l.content)
+	}
 	return l
 }
 
@@ -129,16 +136,21 @@ func (l *Layer) MaxZ() int {
 	return maxZ
 }
 
+// contentBounds returns the bounds of this layer alone at the given position.
+func (l *Layer) contentBounds(x, y int) image.Rectangle {
+	// Empty content occupies one line, including on a zero-value Layer.
+	return image.Rectangle{
+		Min: image.Pt(x, y),
+		Max: image.Pt(x+l.width, y+max(1, l.height)),
+	}
+}
+
 // boundsWithOffset calculates bounds with parent offset applied.
 func (l *Layer) boundsWithOffset(parentX, parentY int) image.Rectangle {
 	absX := l.x + parentX
 	absY := l.y + parentY
 
-	width, height := Width(l.content), Height(l.content)
-	bounds := image.Rectangle{
-		Min: image.Pt(absX, absY),
-		Max: image.Pt(absX+width, absY+height),
-	}
+	bounds := l.contentBounds(absX, absY)
 
 	for _, child := range l.layers {
 		bounds = bounds.Union(child.boundsWithOffset(absX, absY))
@@ -246,11 +258,7 @@ func (c *Compositor) flattenRecursive(layer *Layer, parentX, parentY int) {
 	absX := layer.x + parentX
 	absY := layer.y + parentY
 
-	width, height := Width(layer.content), Height(layer.content)
-	bounds := image.Rectangle{
-		Min: image.Pt(absX, absY),
-		Max: image.Pt(absX+width, absY+height),
-	}
+	bounds := layer.contentBounds(absX, absY)
 
 	c.layers = append(c.layers, compositeLayer{
 		layer:  layer,
