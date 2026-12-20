@@ -563,8 +563,8 @@ func styleLinePreservingNested(line string, st ansi.Style) string {
 	b.WriteString(prefix)
 
 	// styled tracks whether the outer style is currently in effect. Nested
-	// renders end with a full reset, which drops it; only re-emit the prefix
-	// when unstyled text follows, so the output stays compact.
+	// renders end with a full reset, which drops it; re-emit the prefix when
+	// unstyled text or another nested style follows.
 	styled := true
 
 	var state byte
@@ -574,12 +574,19 @@ func styleLinePreservingNested(line string, st ansi.Style) string {
 			break
 		}
 		if width == 0 {
-			b.WriteString(seq)
-			switch {
-			case isFullReset(seq):
-				styled = false
-			case isSGR(seq):
+			// A nested render ends with a full reset and the next nested
+			// render may immediately start its own SGR sequence. That
+			// sequence usually sets only some attributes, so the outer
+			// style has to be put back before it, otherwise the attributes
+			// it does not set are lost. The nested sequence still wins for
+			// the attributes it does set, because it is written after.
+			if !isFullReset(seq) && isSGR(seq) && !styled {
+				b.WriteString(prefix)
 				styled = true
+			}
+			b.WriteString(seq)
+			if isFullReset(seq) {
+				styled = false
 			}
 		} else {
 			if !styled {

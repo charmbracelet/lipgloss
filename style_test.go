@@ -793,7 +793,9 @@ func BenchmarkStyleRender(b *testing.B) {
 }
 
 // cellBackgrounds returns the active background sequence for every visible
-// cell on a rendered line.
+// cell on a rendered line. Compound SGR sequences such as
+// "\x1b[38;2;255;0;0;48;2;255;0;0m" are split into their parameters, so a
+// background set in the middle of a sequence is picked up as well.
 func cellBackgrounds(line string) []string {
 	var bgs []string
 	var cur string
@@ -806,11 +808,8 @@ func cellBackgrounds(line string) []string {
 			if j < len(line) {
 				end := j + 1
 				seq := line[i:end]
-				switch {
-				case seq == "\x1b[m" || seq == "\x1b[0m":
-					cur = ""
-				case strings.HasPrefix(seq, "\x1b[48;"):
-					cur = seq
+				if seq[len(seq)-1] == 'm' {
+					cur = applySGRParams(cur, seq[2:len(seq)-1])
 				}
 				i = end
 				continue
@@ -820,6 +819,40 @@ func cellBackgrounds(line string) []string {
 		i++
 	}
 	return bgs
+}
+
+// applySGRParams returns the background in effect after applying the
+// semicolon separated SGR parameters in params to the current background.
+// Extended colour parameters are skipped as a group, so the "0" inside
+// "38;2;255;0;0" is not mistaken for a reset.
+func applySGRParams(cur, params string) string {
+	if params == "" {
+		return ""
+	}
+	fields := strings.Split(params, ";")
+	for k := 0; k < len(fields); k++ {
+		switch fields[k] {
+		case "0", "49":
+			cur = ""
+		case "48":
+			switch {
+			case k+4 < len(fields) && fields[k+1] == "2":
+				cur = fmt.Sprintf("\x1b[48;2;%s;%s;%sm", fields[k+2], fields[k+3], fields[k+4])
+				k += 4
+			case k+2 < len(fields) && fields[k+1] == "5":
+				cur = fmt.Sprintf("\x1b[48;5;%sm", fields[k+2])
+				k += 2
+			}
+		case "38", "58":
+			switch {
+			case k+4 < len(fields) && fields[k+1] == "2":
+				k += 4
+			case k+2 < len(fields) && fields[k+1] == "5":
+				k += 2
+			}
+		}
+	}
+	return cur
 }
 
 // https://github.com/charmbracelet/lipgloss/issues/209
@@ -852,6 +885,64 @@ func TestRenderNestedStyledContentKeepsOuterBackground(t *testing.T) {
 			if bg != blueSeq && bg != redSeq && bg != greenSeq {
 				t.Fatalf("line %d cell %d unexpected background %q", i, x, bg)
 			}
+		}
+	}
+}
+
+// Two nested pieces that sit directly next to each other: the first one ends
+// with a reset and the second one starts with its own SGR sequence that only
+// sets a foreground, so the outer background has to be restored in between.
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderAdjacentNestedStylesKeepOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	outerStyle := NewStyle().Background(Color("#0000FF"))
+	redStyle := NewStyle().Foreground(Color("#FF0000"))
+	greenStyle := NewStyle().Foreground(Color("#00FF00"))
+
+	out := outerStyle.Render(redStyle.Render("AAA") + greenStyle.Render("BBB") + " tail")
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 11 {
+			t.Fatalf("line %d: got %d cells, want 11", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg != blueSeq {
+				t.Fatalf("line %d cell %d background %q, want %q: %q", i, x, bg, blueSeq, line)
+			}
+		}
+	}
+}
+
+// The nested style may set a background of its own; it has to keep winning
+// over the restored outer style.
+func TestRenderNestedBackgroundOverridesOuter(t *testing.T) {
+	t.Parallel()
+
+	outerStyle := NewStyle().Background(Color("#0000FF"))
+	redStyle := NewStyle().Foreground(Color("#FF0000")).Background(Color("#FF0000"))
+	greenStyle := NewStyle().Foreground(Color("#00FF00"))
+
+	out := outerStyle.Render(redStyle.Render("AAA") + greenStyle.Render("BBB"))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+
+	bgs := cellBackgrounds(out)
+	if len(bgs) != 6 {
+		t.Fatalf("got %d cells, want 6", len(bgs))
+	}
+	for x := 0; x < 3; x++ {
+		if bgs[x] != redSeq {
+			t.Fatalf("cell %d background %q, want %q: %q", x, bgs[x], redSeq, out)
+		}
+	}
+	for x := 3; x < 6; x++ {
+		if bgs[x] != blueSeq {
+			t.Fatalf("cell %d background %q, want %q: %q", x, bgs[x], blueSeq, out)
 		}
 	}
 }
