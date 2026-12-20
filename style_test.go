@@ -791,3 +791,195 @@ func BenchmarkStyleRender(b *testing.B) {
 		})
 	}
 }
+
+// cellBackgrounds returns the active background sequence for every visible
+// cell on a rendered line. Compound SGR sequences such as
+// "\x1b[38;2;255;0;0;48;2;255;0;0m" are split into their parameters, so a
+// background set in the middle of a sequence is picked up as well.
+func cellBackgrounds(line string) []string {
+	var bgs []string
+	var cur string
+	for i := 0; i < len(line); {
+		if line[i] == 0x1b && i+1 < len(line) && line[i+1] == '[' {
+			j := i + 2
+			for j < len(line) && (line[j] < 0x40 || line[j] > 0x7e) {
+				j++
+			}
+			if j < len(line) {
+				end := j + 1
+				seq := line[i:end]
+				if seq[len(seq)-1] == 'm' {
+					cur = applySGRParams(cur, seq[2:len(seq)-1])
+				}
+				i = end
+				continue
+			}
+		}
+		bgs = append(bgs, cur)
+		i++
+	}
+	return bgs
+}
+
+// applySGRParams returns the background in effect after applying the
+// semicolon separated SGR parameters in params to the current background.
+// Extended colour parameters are skipped as a group, so the "0" inside
+// "38;2;255;0;0" is not mistaken for a reset.
+func applySGRParams(cur, params string) string {
+	if params == "" {
+		return ""
+	}
+	fields := strings.Split(params, ";")
+	for k := 0; k < len(fields); k++ {
+		switch fields[k] {
+		case "0", "49":
+			cur = ""
+		case "48":
+			switch {
+			case k+4 < len(fields) && fields[k+1] == "2":
+				cur = fmt.Sprintf("\x1b[48;2;%s;%s;%sm", fields[k+2], fields[k+3], fields[k+4])
+				k += 4
+			case k+2 < len(fields) && fields[k+1] == "5":
+				cur = fmt.Sprintf("\x1b[48;5;%sm", fields[k+2])
+				k += 2
+			}
+		case "38", "58":
+			switch {
+			case k+4 < len(fields) && fields[k+1] == "2":
+				k += 4
+			case k+2 < len(fields) && fields[k+1] == "5":
+				k += 2
+			}
+		}
+	}
+	return cur
+}
+
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderNestedStyledContentKeepsOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	redStyle := NewStyle().Background(Color("#FF0000")).Width(10)
+	greenStyle := NewStyle().Background(Color("#00FF00")).Width(10)
+	outerStyle := NewStyle().Width(40).Background(Color("#0000FF"))
+
+	out := outerStyle.Render(JoinHorizontal(Left,
+		greenStyle.Render("left text"),
+		redStyle.Render("multi\nline\ncenter\ntext"),
+		greenStyle.Render("right text"),
+	))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+	const greenSeq = "\x1b[48;2;0;255;0m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 40 {
+			t.Fatalf("line %d: got %d cells, want 40", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg == "" {
+				t.Fatalf("line %d cell %d has no background: %q", i, x, line)
+			}
+			if bg != blueSeq && bg != redSeq && bg != greenSeq {
+				t.Fatalf("line %d cell %d unexpected background %q", i, x, bg)
+			}
+		}
+	}
+}
+
+// Two nested pieces that sit directly next to each other: the first one ends
+// with a reset and the second one starts with its own SGR sequence that only
+// sets a foreground, so the outer background has to be restored in between.
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderAdjacentNestedStylesKeepOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	outerStyle := NewStyle().Background(Color("#0000FF"))
+	redStyle := NewStyle().Foreground(Color("#FF0000"))
+	greenStyle := NewStyle().Foreground(Color("#00FF00"))
+
+	out := outerStyle.Render(redStyle.Render("AAA") + greenStyle.Render("BBB") + " tail")
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 11 {
+			t.Fatalf("line %d: got %d cells, want 11", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg != blueSeq {
+				t.Fatalf("line %d cell %d background %q, want %q: %q", i, x, bg, blueSeq, line)
+			}
+		}
+	}
+}
+
+// The nested style may set a background of its own; it has to keep winning
+// over the restored outer style.
+func TestRenderNestedBackgroundOverridesOuter(t *testing.T) {
+	t.Parallel()
+
+	outerStyle := NewStyle().Background(Color("#0000FF"))
+	redStyle := NewStyle().Foreground(Color("#FF0000")).Background(Color("#FF0000"))
+	greenStyle := NewStyle().Foreground(Color("#00FF00"))
+
+	out := outerStyle.Render(redStyle.Render("AAA") + greenStyle.Render("BBB"))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+
+	bgs := cellBackgrounds(out)
+	if len(bgs) != 6 {
+		t.Fatalf("got %d cells, want 6", len(bgs))
+	}
+	for x := 0; x < 3; x++ {
+		if bgs[x] != redSeq {
+			t.Fatalf("cell %d background %q, want %q: %q", x, bgs[x], redSeq, out)
+		}
+	}
+	for x := 3; x < 6; x++ {
+		if bgs[x] != blueSeq {
+			t.Fatalf("cell %d background %q, want %q: %q", x, bgs[x], blueSeq, out)
+		}
+	}
+}
+
+// The same problem shows up when JoinHorizontal fills in the missing lines
+// of a shorter block with plain spaces: those gaps are unstyled text which
+// follows a reset, so they must pick up the outer background again.
+// https://github.com/charmbracelet/lipgloss/issues/209
+func TestRenderJoinedBlocksKeepOuterBackground(t *testing.T) {
+	t.Parallel()
+
+	redStyle := NewStyle().Background(Color("#FF0000")).Width(10)
+	greenStyle := NewStyle().Background(Color("#00FF00")).Width(10)
+	outerStyle := NewStyle().Width(40).Background(Color("#0000FF"))
+
+	out := outerStyle.Render(JoinHorizontal(Center,
+		redStyle.Render("multi\nline"),
+		greenStyle.Render("left text"),
+		redStyle.Render("multi\nline"),
+	))
+
+	const blueSeq = "\x1b[48;2;0;0;255m"
+	const redSeq = "\x1b[48;2;255;0;0m"
+	const greenSeq = "\x1b[48;2;0;255;0m"
+
+	for i, line := range strings.Split(out, "\n") {
+		bgs := cellBackgrounds(line)
+		if len(bgs) != 40 {
+			t.Fatalf("line %d: got %d cells, want 40", i, len(bgs))
+		}
+		for x, bg := range bgs {
+			if bg == "" {
+				t.Fatalf("line %d cell %d has no background: %q", i, x, line)
+			}
+			if bg != blueSeq && bg != redSeq && bg != greenSeq {
+				t.Fatalf("line %d cell %d unexpected background %q", i, x, bg)
+			}
+		}
+	}
+}
