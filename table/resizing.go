@@ -44,10 +44,10 @@ import (
 // Location: 6 / 10
 //
 // The biggest difference is 15 - 2, so we can shrink the 2nd column by 13.
-func (t *Table) resize() {
-	hasHeaders := len(t.headers) > 0
+func (t *Table) resize(headers []string) {
+	hasHeaders := len(headers) > 0
 	rows := DataToMatrix(t.data)
-	r := newResizer(t.width, t.height, t.headers, rows)
+	r := newResizer(t.width, t.height, headers, rows)
 	r.wrap = t.wrap
 	r.borderColumn = t.borderColumn
 	r.yPaddings = make([][]int, len(r.allRows))
@@ -63,7 +63,7 @@ func (t *Table) resize() {
 
 	var allRows [][]string
 	if hasHeaders {
-		allRows = append([][]string{t.headers}, rows...)
+		allRows = append([][]string{headers}, rows...)
 	} else {
 		allRows = rows
 	}

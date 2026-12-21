@@ -21,6 +21,28 @@ var TableStyle = func(row, col int) lipgloss.Style {
 	}
 }
 
+func TestHeaderPaddingIsLocalToRender(t *testing.T) {
+	labels := []string{"Name", "Status"}
+	table := New().Headers(labels[:1]...).Row("Ada", "Ready")
+
+	want := New().Headers("Name", "").Row("Ada", "Ready").String()
+	if got := table.String(); got != want {
+		t.Errorf("padded table = %q, want %q", got, want)
+	}
+	if labels[1] != "Status" {
+		t.Errorf("render overwrote the caller's second label with %q", labels[1])
+	}
+	if got := table.GetHeaders(); len(got) != 1 || got[0] != "Name" {
+		t.Errorf("headers after render = %q, want [Name]", got)
+	}
+
+	table.Data(NewStringData([]string{"Ada"}))
+	want = New().Headers("Name").Row("Ada").String()
+	if got := table.String(); got != want {
+		t.Errorf("table after removing a column = %q, want %q", got, want)
+	}
+}
+
 func TestTable(t *testing.T) {
 	table := New().
 		Border(lipgloss.NormalBorder()).
