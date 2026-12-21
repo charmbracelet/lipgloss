@@ -349,7 +349,8 @@ func (t *Table) String() string {
 	}
 
 	// Do all the sizing calculations for width and height.
-	t.resize()
+	rows := dataToMatrix(t.data, len(t.headers))
+	t.resize(rows)
 
 	var sb strings.Builder
 
@@ -368,17 +369,17 @@ func (t *Table) String() string {
 	}
 
 	// If there are no data rows render nothing.
-	if t.data.Rows() > 0 {
-		for r := t.firstVisibleRowIndex; r < t.data.Rows(); r++ {
+	if hasRows {
+		for r := t.firstVisibleRowIndex; r < len(rows); r++ {
 			if t.lastVisibleRowIndex != -2 && r > t.lastVisibleRowIndex {
 				break
 			}
-			sb.WriteString(t.constructRow(r, false))
+			sb.WriteString(t.constructRow(r, rows[r]))
 		}
 
 		// Add an overflow row to show that there are more rows not being rendered.
 		if t.lastVisibleRowIndex != -2 {
-			sb.WriteString(t.constructRow(t.lastVisibleRowIndex+1, true))
+			sb.WriteString(t.constructRow(t.lastVisibleRowIndex+1, nil))
 		}
 	}
 
@@ -502,11 +503,11 @@ func (t *Table) constructHeaders() string {
 }
 
 // constructRow constructs the row for the table given an index and row data
-// based on the current configuration. If isOverflow is true, the row is
-// rendered as an overflow row (using ellipsis).
-func (t *Table) constructRow(index int, isOverflow bool) string {
+// based on the current configuration. A nil row renders the overflow indicator.
+func (t *Table) constructRow(index int, row []string) string {
+	isOverflow := row == nil
 	var s strings.Builder
-	cells := make([]string, 0, t.data.Columns()*2+1)
+	cells := make([]string, 0, len(t.widths)*2+1)
 
 	hasHeaders := len(t.headers) > 0
 
@@ -522,10 +523,10 @@ func (t *Table) constructRow(index int, isOverflow bool) string {
 		cells = append(cells, left)
 	}
 
-	for c := range t.data.Columns() {
+	for c := range t.widths {
 		cell := "…"
 		if !isOverflow {
-			cell = t.data.At(index, c)
+			cell = row[c]
 		}
 
 		cellStyle := t.style(index, c)
@@ -540,7 +541,7 @@ func (t *Table) constructRow(index int, isOverflow bool) string {
 			MaxWidth(t.widths[c]).
 			Render(cell))
 
-		if c < t.data.Columns()-1 && t.borderColumn {
+		if c < len(t.widths)-1 && t.borderColumn {
 			cells = append(cells, left)
 		}
 	}

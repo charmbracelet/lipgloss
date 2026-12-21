@@ -114,13 +114,19 @@ func (m *Filter) Rows() int {
 
 // DataToMatrix is a helper function that converts an object that implements the
 // Data interface into a table.
-func DataToMatrix(data Data) (rows [][]string) {
+func DataToMatrix(data Data) [][]string {
+	return dataToMatrix(data, 0)
+}
+
+// Reserve empty cells for columns that only have a header, without reading
+// beyond the columns provided by the data source.
+func dataToMatrix(data Data, minColumns int) (rows [][]string) {
 	numRows := data.Rows()
 	numCols := data.Columns()
 	rows = make([][]string, numRows)
 
 	for i := range numRows {
-		rows[i] = make([]string, numCols)
+		rows[i] = make([]string, max(numCols, minColumns))
 
 		for j := range numCols {
 			rows[i][j] = data.At(i, j)
