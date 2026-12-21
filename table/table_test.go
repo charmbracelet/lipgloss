@@ -1714,3 +1714,27 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 		t.Errorf("nil data without headers rendered %q, want empty output", got)
 	}
 }
+
+func TestTableHeadersWiderThanData(t *testing.T) {
+	t.Parallel()
+	table := New().Headers("Name", "City").Row("Ada")
+	want := "┌────┬────┐\n│Name│City│\n├────┼────┤\n│Ada │    │\n└────┴────┘"
+	if got := table.String(); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := table.GetData().Columns(); got != 1 {
+		t.Errorf("rendering changed the data column count to %d", got)
+	}
+}
+
+func TestTableOverflowWithMissingCells(t *testing.T) {
+	t.Parallel()
+	newTable := func() *Table {
+		return New().Headers("Name", "City").Height(6).StyleFunc(TableStyle)
+	}
+	short := newTable().Row("Ada").Row("Ben").Row("Cal")
+	padded := newTable().Row("Ada", "").Row("Ben", "").Row("Cal", "")
+	if got, want := short.String(), padded.String(); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

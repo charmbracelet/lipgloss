@@ -44,9 +44,8 @@ import (
 // Location: 6 / 10
 //
 // The biggest difference is 15 - 2, so we can shrink the 2nd column by 13.
-func (t *Table) resize() {
+func (t *Table) resize(rows [][]string) {
 	hasHeaders := len(t.headers) > 0
-	rows := DataToMatrix(t.data)
 	r := newResizer(t.width, t.height, t.headers, rows)
 	r.wrap = t.wrap
 	r.borderColumn = t.borderColumn
