@@ -328,6 +328,13 @@ func TestLighten(t *testing.T) {
 		{name: "lighten-white-10-percent", color: hex("#FFFFFF"), percent: 0.1, expected: hex("#FFFFFF")},
 		{name: "lighten-with-clamp-min", color: hex("#000000"), percent: 0, expected: hex("#000000")},
 		{name: "lighten-with-clamp-max", color: hex("#000000"), percent: 1, expected: hex("#FFFFFF")},
+		{name: "lighten-transparent", color: color.Transparent, percent: 1, expected: color.Transparent},
+		{
+			name:     "lighten-translucent-red",
+			color:    color.NRGBA{R: 255, A: 128},
+			percent:  0.5,
+			expected: color.RGBA{R: 128, G: 64, B: 64, A: 128},
+		},
 		{name: "lighten-nil-color", color: nil, percent: 0.5, expected: nil},
 	}
 	for _, tt := range tests {
