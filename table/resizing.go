@@ -477,8 +477,8 @@ func (r *resizer) visibleRowIndexes() (firstVisibleRowIndex, lastVisibleRowIndex
 	// The first row we add does not need a row border.
 	available += btoi(r.borderRow)
 
-	// Start from the offset with no visible rows.
-	firstVisibleRowIndex = r.yOffset
+	// The offset can be past the last row after filtering the data.
+	firstVisibleRowIndex = min(r.yOffset, max(0, lastIndex))
 	lastVisibleRowIndex = firstVisibleRowIndex - 1
 
 	// First add rows at the bottom until we reach the available height, or the last row.
