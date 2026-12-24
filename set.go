@@ -821,6 +821,8 @@ func (s Style) Hyperlink(link string, params ...string) Style {
 	s.set(linkKey, link)
 	if len(params) > 0 {
 		s.set(linkParamsKey, strings.Join(params, ":"))
+	} else {
+		s.unset(linkParamsKey)
 	}
 	return s
 }
