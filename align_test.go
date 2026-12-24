@@ -2,6 +2,24 @@ package lipgloss
 
 import "testing"
 
+func TestFractionalHorizontalAlignment(t *testing.T) {
+	for _, tc := range []struct {
+		pos  Position
+		want string
+	}{
+		{0.25, " x   "},
+		{0.75, "   x "},
+		{1.25, "    x"},
+	} {
+		if got := NewStyle().Width(5).AlignHorizontal(tc.pos).Render("x"); got != tc.want {
+			t.Errorf("AlignHorizontal(%v) = %q, want %q", tc.pos, got, tc.want)
+		}
+	}
+	if got := NewStyle().Width(4).AlignHorizontal(Center).Render("x"); got != " x  " {
+		t.Errorf("centered text = %q, want extra space on the right", got)
+	}
+}
+
 func TestAlignTextVertical(t *testing.T) {
 	tests := []struct {
 		str    string
