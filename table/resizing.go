@@ -215,17 +215,21 @@ func (r *resizer) expandTableWidth() (colWidths []int) {
 			break
 		}
 
-		shorterColumnIndex := 0
-		shorterColumnWidth := math.MaxInt32
+		shorterColumnIndex := -1
+		shorterColumnWidth := math.MaxInt
 
 		for j, width := range colWidths {
-			if width == r.columns[j].fixedWidth {
+			if r.columns[j].fixedWidth > 0 && width == r.columns[j].fixedWidth {
 				continue
 			}
 			if width < shorterColumnWidth {
 				shorterColumnWidth = width
 				shorterColumnIndex = j
 			}
+		}
+
+		if shorterColumnIndex < 0 {
+			break
 		}
 
 		colWidths[shorterColumnIndex]++
@@ -438,7 +442,7 @@ func (r *resizer) yPaddingForCell(i, j int) int {
 
 // totalHorizontalBorder returns the total border.
 func (r *resizer) totalHorizontalBorder() int {
-	return btoi(r.borderLeft) + btoi(r.borderRight) + (r.columnCount()-1)*btoi(r.borderColumn)
+	return btoi(r.borderLeft) + btoi(r.borderRight) + max(0, r.columnCount()-1)*btoi(r.borderColumn)
 }
 
 // detectContentHeight detects the content height.
