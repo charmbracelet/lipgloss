@@ -1,8 +1,10 @@
 package lipgloss
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/rivo/uniseg"
 )
 
@@ -221,4 +223,78 @@ func maxRuneWidthOld(str string) int {
 	}
 
 	return width
+}
+
+func TestBorderWideCornerWidth(t *testing.T) {
+	normalWithTopRight := NormalBorder()
+	normalWithTopRight.TopRight = "⏩"
+
+	normalWithBottomRight := NormalBorder()
+	normalWithBottomRight.BottomRight = "⏩"
+
+	normalWithTopLeft := NormalBorder()
+	normalWithTopLeft.TopLeft = "⏩"
+
+	tests := []struct {
+		name   string
+		border Border
+		input  string
+		want   []string
+	}{
+		{
+			name:   "NormalBorder wide TopRight empty input",
+			border: normalWithTopRight,
+			input:  "",
+			want:   []string{"┌⏩", "│ │", "└─┘"},
+		},
+		{
+			name:   "NormalBorder wide BottomRight empty input",
+			border: normalWithBottomRight,
+			input:  "",
+			want:   []string{"┌─┐", "│ │", "└⏩"},
+		},
+		{
+			name:   "NormalBorder wide TopLeft empty input",
+			border: normalWithTopLeft,
+			input:  "",
+			want:   []string{"⏩┐", "│ │", "└─┘"},
+		},
+		{
+			name:   "empty sides wide TopRight empty input",
+			border: Border{TopRight: "⏩"},
+			input:  "",
+			want:   []string{" ⏩", "   ", "   "},
+		},
+		{
+			name:   "empty sides wide TopLeft and TopRight empty input",
+			border: Border{TopLeft: "⏩", TopRight: "⏩"},
+			input:  "",
+			want:   []string{"⏩⏩", "    ", "    "},
+		},
+		{
+			name:   "NormalBorder wide TopRight non-empty input",
+			border: normalWithTopRight,
+			input:  "hello",
+			want:   []string{"┌────⏩", "│hello│", "└─────┘"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NewStyle().Border(tt.border).Render(tt.input)
+			gotLines := strings.Split(got, "\n")
+			if len(gotLines) != len(tt.want) {
+				t.Fatalf("got %d lines %q, want %d lines %q", len(gotLines), gotLines, len(tt.want), tt.want)
+			}
+			wantWidth := ansi.StringWidth(gotLines[0])
+			for i, line := range gotLines {
+				if line != tt.want[i] {
+					t.Errorf("line %d = %q, want %q", i, line, tt.want[i])
+				}
+				if w := ansi.StringWidth(line); w != wantWidth {
+					t.Errorf("line %d width = %d (%q), want %d", i, w, line, wantWidth)
+				}
+			}
+		})
+	}
 }

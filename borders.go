@@ -409,6 +409,21 @@ func (s Style) applyBorder(str string) string {
 	border.BottomRight = getFirstRuneAsString(border.BottomRight)
 	border.BottomLeft = getFirstRuneAsString(border.BottomLeft)
 
+	// Ensure horizontal edges with wide corner runes do not make the top or
+	// bottom border wider than the content lines.
+	minWidth := width
+	if hasTop {
+		minWidth = max(minWidth, ansi.StringWidth(border.TopLeft)+ansi.StringWidth(border.TopRight))
+	}
+	if hasBottom {
+		minWidth = max(minWidth, ansi.StringWidth(border.BottomLeft)+ansi.StringWidth(border.BottomRight))
+	}
+	var linePad string
+	if minWidth > width {
+		linePad = strings.Repeat(" ", minWidth-width)
+		width = minWidth
+	}
+
 	var topFG, rightFG, bottomFG, leftFG color.Color
 	var (
 		blendFG  = s.getAsColors(borderForegroundBlendKey)
@@ -463,6 +478,9 @@ func (s Style) applyBorder(str string) string {
 			}
 		}
 		out.WriteString(l)
+		if linePad != "" {
+			out.WriteString(linePad)
+		}
 		if hasRight {
 			r = string(rightRunes[rightIndex])
 			rightIndex++
