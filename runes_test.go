@@ -44,6 +44,12 @@ func TestStyleRunes(t *testing.T) {
 			[]int{0, 1},
 			"\x1b[7m你好\x1b[m",
 		},
+		{
+			"match spans newline",
+			"abc\nxyz",
+			[]int{1, 2, 3, 4},
+			"a\x1b[7mbc\x1b[m\n\x1b[7mx\x1b[myz",
+		},
 	}
 
 	fn := func(str string, indices []int) string {
@@ -59,5 +65,22 @@ func TestStyleRunes(t *testing.T) {
 					res, res)
 			}
 		})
+	}
+}
+
+func TestStyleRunesMultilineUnmatched(t *testing.T) {
+	style := NewStyle().Faint(true)
+	got := StyleRunes("abc\nxyz", []int{5, 6}, NewStyle(), style)
+	want := style.Render("abc") + "\n" + style.Render("x") + "yz"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestStyleRunesExplicitLayout(t *testing.T) {
+	style := NewStyle().Inline(true)
+	got := StyleRunes("abc\nxyz", nil, NewStyle(), style)
+	if want := style.Render("abc\nxyz"); got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
