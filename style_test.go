@@ -662,6 +662,18 @@ func TestHyperlink(t *testing.T) {
 	}
 }
 
+func TestHyperlinkReplacement(t *testing.T) {
+	const target = "https://example.com/new"
+	base := NewStyle().Hyperlink("https://example.com/old", "id=123")
+	updated := base.Hyperlink(target)
+	if link, params := updated.GetHyperlink(); link != target || params != "" {
+		t.Fatalf("GetHyperlink() = (%q, %q), want (%q, empty params)", link, params, target)
+	}
+	if got, want := updated.Render("new"), NewStyle().Hyperlink(target).Render("new"); got != want {
+		t.Fatalf("rendered link = %q, want %q", got, want)
+	}
+}
+
 func TestUnsetHyperlink(t *testing.T) {
 	tests := []struct {
 		name     string
