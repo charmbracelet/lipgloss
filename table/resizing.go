@@ -209,27 +209,23 @@ func (r *resizer) detectTableWidth() int {
 func (r *resizer) expandTableWidth() (colWidths []int) {
 	colWidths = r.maxColumnWidths()
 
-	for {
+	for len(colWidths) > 0 {
 		totalWidth := sum(colWidths) + r.totalHorizontalBorder()
 		if totalWidth >= r.tableWidth {
 			break
 		}
 
-		shorterColumnIndex := -1
-		shorterColumnWidth := math.MaxInt
+		shorterColumnIndex := 0
+		shorterColumnWidth := math.MaxInt32
 
 		for j, width := range colWidths {
-			if r.columns[j].fixedWidth > 0 && width == r.columns[j].fixedWidth {
+			if width == r.columns[j].fixedWidth {
 				continue
 			}
 			if width < shorterColumnWidth {
 				shorterColumnWidth = width
 				shorterColumnIndex = j
 			}
-		}
-
-		if shorterColumnIndex < 0 {
-			break
 		}
 
 		colWidths[shorterColumnIndex]++

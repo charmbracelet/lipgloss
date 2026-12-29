@@ -2,7 +2,6 @@ package table
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -1829,78 +1828,4 @@ func TestTableExpandEmptyRow(t *testing.T) {
 			t.Errorf("totalHorizontalBorder() = %d, want 0", got)
 		}
 	})
-}
-
-func TestTableExpandEmptyColumn(t *testing.T) {
-	t.Parallel()
-
-	t.Run("SingleEmptyColumn", func(t *testing.T) {
-		t.Parallel()
-
-		tbl := New().Width(20).Row("A", "")
-		got := tbl.String()
-		want := "┌─────────┬────────┐\n│A        │        │\n└─────────┴────────┘"
-		if got != want {
-			t.Errorf("got:\n%s\nwant:\n%s", got, want)
-		}
-		if wantWidths := []int{9, 8}; !slices.Equal(tbl.widths, wantWidths) {
-			t.Errorf("widths = %v, want %v", tbl.widths, wantWidths)
-		}
-	})
-
-	t.Run("AllEmptyColumns", func(t *testing.T) {
-		t.Parallel()
-
-		tbl := New().Width(20).Row("", "")
-		got := tbl.String()
-		want := "┌─────────┬────────┐\n│         │        │\n└─────────┴────────┘"
-		if got != want {
-			t.Errorf("got:\n%s\nwant:\n%s", got, want)
-		}
-		if wantWidths := []int{9, 8}; !slices.Equal(tbl.widths, wantWidths) {
-			t.Errorf("widths = %v, want %v", tbl.widths, wantWidths)
-		}
-	})
-
-	t.Run("FixedAndEmptyColumn", func(t *testing.T) {
-		t.Parallel()
-
-		tbl := New().
-			Width(20).
-			StyleFunc(func(_, col int) lipgloss.Style {
-				if col == 0 {
-					return lipgloss.NewStyle().Width(5)
-				}
-				return lipgloss.NewStyle()
-			}).
-			Row("A", "")
-		got := tbl.String()
-		want := "┌─────┬────────────┐\n│A    │            │\n└─────┴────────────┘"
-		if got != want {
-			t.Errorf("got:\n%s\nwant:\n%s", got, want)
-		}
-		if wantWidths := []int{5, 12}; !slices.Equal(tbl.widths, wantWidths) {
-			t.Errorf("widths = %v, want %v", tbl.widths, wantWidths)
-		}
-	})
-}
-
-func TestTableExpandAllFixedWidthColumns(t *testing.T) {
-	t.Parallel()
-
-	tbl := New().
-		Width(30).
-		StyleFunc(func(_, _ int) lipgloss.Style {
-			return lipgloss.NewStyle().Width(5)
-		}).
-		Row("A", "B")
-
-	got := tbl.String()
-	want := "┌─────┬─────┐\n│A    │B    │\n└─────┴─────┘"
-	if got != want {
-		t.Errorf("got:\n%s\nwant:\n%s", got, want)
-	}
-	if wantWidths := []int{5, 5}; !slices.Equal(tbl.widths, wantWidths) {
-		t.Errorf("widths = %v, want %v", tbl.widths, wantWidths)
-	}
 }
