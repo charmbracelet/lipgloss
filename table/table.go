@@ -310,6 +310,10 @@ func (t *Table) LastVisibleRowIndex() int {
 
 // VisibleRows returns the number of visible rows in the table.
 func (t *Table) VisibleRows() int {
+	// Nil data renders as empty (see String), so no rows are visible.
+	if t.data == nil {
+		return 0
+	}
 	if t.lastVisibleRowIndex == -2 {
 		return t.data.Rows() - t.firstVisibleRowIndex
 	}

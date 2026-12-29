@@ -1791,6 +1791,84 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 	}
 }
 
+func TestTableVisibleRowsWithNilData(t *testing.T) {
+	t.Parallel()
+
+	t.Run("never rendered", func(t *testing.T) {
+		t.Parallel()
+		if got := New().Data(nil).VisibleRows(); got != 0 {
+			t.Errorf("VisibleRows() = %d, want 0", got)
+		}
+	})
+
+	for _, tc := range []struct {
+		name  string
+		table *Table
+	}{
+		// Rendering all rows sets lastVisibleRowIndex to -2.
+		{"all rows visible", New().Headers("a").Row("b")},
+		// A fixed height that cuts rows off sets it to the last visible row.
+		{"fixed height", New().Headers("a").Rows([]string{"b"}, []string{"c"}, []string{"d"}, []string{"e"}).Height(6)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got == 0 {
+				t.Fatal("expected visible rows before the data is removed")
+			}
+			tc.table.Data(nil)
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() = %d, want 0", got)
+			}
+			// Rendering the nil-data table must keep reporting no visible rows.
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() after re-render = %d, want 0", got)
+			}
+		})
+	}
+}
+
+func TestTableExpandEmptyRow(t *testing.T) {
+	t.Parallel()
+
+	t.Run("DefaultBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().Width(10).Row().String()
+		want := "┌┐\n││\n└┘"
+		if got != want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("NoOuterBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().
+			Width(10).
+			BorderTop(false).
+			BorderBottom(false).
+			BorderLeft(false).
+			BorderRight(false).
+			Row().
+			String()
+		if got != "" {
+			t.Errorf("got %q, want empty string", got)
+		}
+	})
+
+	t.Run("ZeroColumnBorderWidth", func(t *testing.T) {
+		t.Parallel()
+
+		r := newResizer(10, 0, nil, [][]string{{}})
+		r.borderColumn = true
+		if got := r.totalHorizontalBorder(); got != 0 {
+			t.Errorf("totalHorizontalBorder() = %d, want 0", got)
+		}
+	})
+}
+
 func TestTableHeadersWiderThanData(t *testing.T) {
 	t.Parallel()
 	table := New().Headers("Name", "City").Row("Ada")
