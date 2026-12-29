@@ -352,6 +352,47 @@ func TestSubListItems2(t *testing.T) {
 	golden.RequireEqual(t, []byte(l.String()))
 }
 
+func TestListStyleNilFuncs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		setup func(*list.List) *list.List
+		want  string
+	}{
+		{
+			name:  "ItemStyleFunc",
+			setup: func(l *list.List) *list.List { return l.ItemStyleFunc(nil) },
+			want:  "• Foo\n  • Bar\n• Baz",
+		},
+		{
+			name:  "EnumeratorStyleFunc",
+			setup: func(l *list.List) *list.List { return l.EnumeratorStyleFunc(nil) },
+			want:  "•Foo\n  • Bar\n•Baz",
+		},
+		{
+			name:  "IndenterStyleFunc",
+			setup: func(l *list.List) *list.List { return l.IndenterStyleFunc(nil) },
+			want:  "• Foo\n • Bar\n• Baz",
+		},
+		{
+			name: "all",
+			setup: func(l *list.List) *list.List {
+				return l.ItemStyleFunc(nil).EnumeratorStyleFunc(nil).IndenterStyleFunc(nil)
+			},
+			want: "•Foo\n • Bar\n•Baz",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			l := tt.setup(list.New("Foo", list.New("Bar"), "Baz"))
+			assertEqual(t, tt.want, l.String())
+		})
+	}
+}
+
 // assertEqual verifies the strings are equal, assuming its terminal output.
 func assertEqual(tb testing.TB, expected, got string) {
 	tb.Helper()

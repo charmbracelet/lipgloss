@@ -21,6 +21,28 @@ var TableStyle = func(row, col int) lipgloss.Style {
 	}
 }
 
+func TestHeaderPaddingIsLocalToRender(t *testing.T) {
+	labels := []string{"Name", "Status"}
+	table := New().Headers(labels[:1]...).Row("Ada", "Ready")
+
+	want := New().Headers("Name", "").Row("Ada", "Ready").String()
+	if got := table.String(); got != want {
+		t.Errorf("padded table = %q, want %q", got, want)
+	}
+	if labels[1] != "Status" {
+		t.Errorf("render overwrote the caller's second label with %q", labels[1])
+	}
+	if got := table.GetHeaders(); len(got) != 1 || got[0] != "Name" {
+		t.Errorf("headers after render = %q, want [Name]", got)
+	}
+
+	table.Data(NewStringData([]string{"Ada"}))
+	want = New().Headers("Name").Row("Ada").String()
+	if got := table.String(); got != want {
+		t.Errorf("table after removing a column = %q, want %q", got, want)
+	}
+}
+
 func TestTable(t *testing.T) {
 	table := New().
 		Border(lipgloss.NormalBorder()).
@@ -124,6 +146,38 @@ func TestTableYOffset(t *testing.T) {
 		Height(8)
 
 	golden.RequireEqual(t, []byte(table.String()))
+}
+
+func TestTableYOffsetPastEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers []string
+	}{
+		{"NoHeaders", nil},
+		{"WithHeaders", []string{"City"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			table := New().
+				Headers(tc.headers...).
+				Height(5).
+				Row("Rome").
+				Row("Oslo").
+				Row("Lima").
+				Row("Paris").
+				YOffset(3)
+			_ = table.String()
+
+			table.ClearRows().Row("Paris")
+			if got := table.String(); !strings.Contains(got, "Paris") {
+				t.Errorf("expected Paris to remain visible, got:\n%s", got)
+			}
+			if got := table.VisibleRows(); got != 1 {
+				t.Errorf("VisibleRows() = %d, want 1", got)
+			}
+		})
+	}
 }
 
 func TestTableBorder(t *testing.T) {
@@ -567,6 +621,27 @@ func TestTableWidths(t *testing.T) {
 		Rows(rows...)
 
 	golden.RequireEqual(t, []byte(table.String()))
+}
+
+func TestFilterWithoutPredicate(t *testing.T) {
+	filter := NewFilter(NewStringData().Item("A").Item("B"))
+	check := func() {
+		t.Helper()
+		if got := filter.Rows(); got != 2 {
+			t.Errorf("want 2 items, got %d", got)
+		}
+		if got := filter.At(0, 0); got != "A" {
+			t.Errorf("want A, got %v", got)
+		}
+	}
+
+	check()
+	filter.Filter(func(i int) bool { return i == 1 })
+	if got := filter.Rows(); got != 1 {
+		t.Errorf("want 1 item, got %d", got)
+	}
+	filter.Filter(nil)
+	check()
 }
 
 func TestFilter(t *testing.T) {

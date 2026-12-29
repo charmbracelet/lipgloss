@@ -1,6 +1,7 @@
 package tree_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -352,6 +353,28 @@ func TestAt(t *testing.T) {
 	}
 }
 
+func TestFilterWithoutPredicate(t *testing.T) {
+	data := tree.NewStringData("A", "B")
+	filter := tree.NewFilter(data)
+	check := func() {
+		t.Helper()
+		if got := filter.Length(); got != 2 {
+			t.Errorf("want 2 items, got %d", got)
+		}
+		if got := filter.At(0); got != data.At(0) {
+			t.Errorf("want A, got %v", got)
+		}
+	}
+
+	check()
+	filter.Filter(func(i int) bool { return i == 1 })
+	if got := filter.Length(); got != 1 {
+		t.Errorf("want 1 item, got %d", got)
+	}
+	filter.Filter(nil)
+	check()
+}
+
 func TestFilter(t *testing.T) {
 	data := tree.NewFilter(tree.NewStringData(
 		"Foo",
@@ -565,5 +588,30 @@ func TestTreeOffsetClampsNegative(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("Offset(-5,-5) should still show %q, got:\n%s", want, got)
 		}
+	}
+}
+
+func TestTreeChildAfterSlice(t *testing.T) {
+	tests := []struct {
+		name     string
+		children []any
+		want     []string
+	}{
+		{"after []string", []any{"a", []string{"b", "c"}, "d"}, []string{"a", "b", "c", "d"}},
+		{"after []any", []any{"a", []any{"b", "c"}, "d"}, []string{"a", "b", "c", "d"}},
+		{"after []any with tree", []any{"a", []any{tree.Root("b"), "c"}, "d"}, []string{"a", "b", "c", "d"}},
+		{"after other types", []any{"a", 0, "d"}, []string{"a", "0", "d"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			children := tree.Root("root").Child(tc.children...).Children()
+			got := make([]string, 0, children.Length())
+			for i := range children.Length() {
+				got = append(got, children.At(i).Value())
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("want children %v, got %v", tc.want, got)
+			}
+		})
 	}
 }
