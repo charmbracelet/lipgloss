@@ -342,13 +342,14 @@ func Lighten(c color.Color, percent float64) color.Color {
 		return nil
 	}
 
-	add := 255 * (clamp(percent, 0, 1))
-
 	r, g, b, a := c.RGBA()
+	// RGBA channels are premultiplied, so white at this opacity is (alpha, alpha, alpha).
+	alpha := float64(a >> 8)
+	add := alpha * clamp(percent, 0, 1)
 	return color.RGBA{
-		R: uint8(min(255, float64(r>>8)+add)),
-		G: uint8(min(255, float64(g>>8)+add)),
-		B: uint8(min(255, float64(b>>8)+add)),
-		A: uint8(min(255, float64(a>>8))),
+		R: uint8(min(alpha, float64(r>>8)+add)),
+		G: uint8(min(alpha, float64(g>>8)+add)),
+		B: uint8(min(alpha, float64(b>>8)+add)),
+		A: uint8(a >> 8),
 	}
 }
