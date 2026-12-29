@@ -14,10 +14,10 @@ func alignTextHorizontal(str string, pos Position, width int, style *ansi.Style)
 	var b strings.Builder
 
 	for i, l := range lines {
-		lineWidth := ansi.StringWidth(l)
+		lw := lineWidth(l)
 
-		shortAmount := widestLine - lineWidth                // difference from the widest line
-		shortAmount += max(0, width-(shortAmount+lineWidth)) // difference from the total width, if set
+		shortAmount := widestLine - lw                // difference from the widest line
+		shortAmount += max(0, width-(shortAmount+lw)) // difference from the total width, if set
 
 		if shortAmount > 0 {
 			switch pos {

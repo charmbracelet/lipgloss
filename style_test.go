@@ -467,8 +467,13 @@ func TestTabConversion(t *testing.T) {
 	requireEqual(t, "[  ]", s.Render("[\t]"))
 	s = NewStyle().TabWidth(0)
 	requireEqual(t, "[]", s.Render("[\t]"))
-	s = NewStyle().TabWidth(-1)
+	s = NewStyle().TabWidth(NoTabConversion)
 	requireEqual(t, "[\t]", s.Render("[\t]"))
+	requireEqual(t, "a\tb\nc\td", s.Render("a\tb\nc\td"))
+
+	styled := NewStyle().TabWidth(NoTabConversion).Foreground(Color("2"))
+	requireEqual(t, "\x1b[32ma\tb\x1b[m", styled.Render("a\tb"))
+	requireEqual(t, "\x1b[32ma\tb\x1b[m\n\x1b[32mc\td\x1b[m", styled.Render("a\tb\nc\td"))
 }
 
 func TestStringTransform(t *testing.T) {
