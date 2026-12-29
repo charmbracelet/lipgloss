@@ -310,6 +310,10 @@ func (t *Table) LastVisibleRowIndex() int {
 
 // VisibleRows returns the number of visible rows in the table.
 func (t *Table) VisibleRows() int {
+	// Nil data renders as empty (see String), so no rows are visible.
+	if t.data == nil {
+		return 0
+	}
 	if t.lastVisibleRowIndex == -2 {
 		return t.data.Rows() - t.firstVisibleRowIndex
 	}
@@ -340,16 +344,17 @@ func (t *Table) String() string {
 		return ""
 	}
 
-	// Add empty cells to the headers, until it's the same length as the longest
-	// row (only if there are at headers in the first place).
-	if hasHeaders {
-		for i := len(t.headers); i < t.data.Columns(); i++ {
-			t.headers = append(t.headers, "")
-		}
+	// Pad only for this render. Appending to t.headers can overwrite the
+	// caller's slice and leave extra columns when the data shrinks.
+	headers := t.headers
+	if hasHeaders && len(headers) < t.data.Columns() {
+		headers = make([]string, t.data.Columns())
+		copy(headers, t.headers)
 	}
 
 	// Do all the sizing calculations for width and height.
-	t.resize()
+	rows := dataToMatrix(t.data, len(headers))
+	t.resize(headers, rows)
 
 	var sb strings.Builder
 
@@ -359,7 +364,7 @@ func (t *Table) String() string {
 	}
 
 	if hasHeaders {
-		sb.WriteString(t.constructHeaders())
+		sb.WriteString(t.constructHeaders(headers))
 	}
 
 	var bottom string
@@ -368,17 +373,17 @@ func (t *Table) String() string {
 	}
 
 	// If there are no data rows render nothing.
-	if t.data.Rows() > 0 {
-		for r := t.firstVisibleRowIndex; r < t.data.Rows(); r++ {
+	if hasRows {
+		for r := t.firstVisibleRowIndex; r < len(rows); r++ {
 			if t.lastVisibleRowIndex != -2 && r > t.lastVisibleRowIndex {
 				break
 			}
-			sb.WriteString(t.constructRow(r, false))
+			sb.WriteString(t.constructRow(r, rows[r]))
 		}
 
 		// Add an overflow row to show that there are more rows not being rendered.
 		if t.lastVisibleRowIndex != -2 {
-			sb.WriteString(t.constructRow(t.lastVisibleRowIndex+1, true))
+			sb.WriteString(t.constructRow(t.lastVisibleRowIndex+1, nil))
 		}
 	}
 
@@ -443,9 +448,9 @@ func (t *Table) constructBottomBorder() string {
 
 // constructHeaders constructs the headers for the table given it's current
 // header configuration and data.
-func (t *Table) constructHeaders() string {
+func (t *Table) constructHeaders(headers []string) string {
 	var s strings.Builder
-	cells := make([]string, 0, len(t.headers)*2+1)
+	cells := make([]string, 0, len(headers)*2+1)
 	height := t.heights[0]
 
 	left := strings.Repeat(t.borderStyle.Render(t.border.Left)+"\n", height)
@@ -453,7 +458,7 @@ func (t *Table) constructHeaders() string {
 		cells = append(cells, left)
 	}
 
-	for j, header := range t.headers {
+	for j, header := range headers {
 		cellStyle := t.style(HeaderRow, j)
 
 		// NOTE(@andreynering): We always truncate headers.
@@ -466,7 +471,7 @@ func (t *Table) constructHeaders() string {
 				Render(header),
 		)
 
-		if j < len(t.headers)-1 && t.borderColumn {
+		if j < len(headers)-1 && t.borderColumn {
 			cells = append(cells, left)
 		}
 	}
@@ -486,9 +491,9 @@ func (t *Table) constructHeaders() string {
 		if t.borderLeft {
 			s.WriteString(t.borderStyle.Render(t.border.MiddleLeft))
 		}
-		for i := range t.headers {
+		for i := range headers {
 			s.WriteString(t.borderStyle.Render(strings.Repeat(t.border.Top, t.widths[i])))
-			if i < len(t.headers)-1 && t.borderColumn {
+			if i < len(headers)-1 && t.borderColumn {
 				s.WriteString(t.borderStyle.Render(t.border.Middle))
 			}
 		}
@@ -502,11 +507,11 @@ func (t *Table) constructHeaders() string {
 }
 
 // constructRow constructs the row for the table given an index and row data
-// based on the current configuration. If isOverflow is true, the row is
-// rendered as an overflow row (using ellipsis).
-func (t *Table) constructRow(index int, isOverflow bool) string {
+// based on the current configuration. A nil row renders the overflow indicator.
+func (t *Table) constructRow(index int, row []string) string {
+	isOverflow := row == nil
 	var s strings.Builder
-	cells := make([]string, 0, t.data.Columns()*2+1)
+	cells := make([]string, 0, len(t.widths)*2+1)
 
 	hasHeaders := len(t.headers) > 0
 
@@ -522,15 +527,22 @@ func (t *Table) constructRow(index int, isOverflow bool) string {
 		cells = append(cells, left)
 	}
 
-	for c := range t.data.Columns() {
-		cell := "…"
-		if !isOverflow {
-			cell = t.data.At(index, c)
-		}
+	dataColumns := t.data.Columns()
+	for c := range t.widths {
+		// Columns that only have a header render empty cells. They aren't in
+		// the data, which a StyleFunc may index.
+		var cell string
+		cellStyle := lipgloss.NewStyle().Inherit(t.baseStyle)
+		if c < dataColumns {
+			cell = "…"
+			if !isOverflow {
+				cell = row[c]
+			}
 
-		cellStyle := t.style(index, c)
-		if !t.wrap {
-			cell = t.truncateCell(cell, index, c)
+			cellStyle = t.style(index, c)
+			if !t.wrap {
+				cell = t.truncateCell(cell, index, c)
+			}
 		}
 		cells = append(cells, cellStyle.
 			// Account for the margins in the cell sizing.
@@ -540,7 +552,7 @@ func (t *Table) constructRow(index int, isOverflow bool) string {
 			MaxWidth(t.widths[c]).
 			Render(cell))
 
-		if c < t.data.Columns()-1 && t.borderColumn {
+		if c < len(t.widths)-1 && t.borderColumn {
 			cells = append(cells, left)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
 	"charm.land/lipgloss/v2"
@@ -18,6 +19,28 @@ var TableStyle = func(row, col int) lipgloss.Style {
 		return lipgloss.NewStyle().Padding(0, 1)
 	default:
 		return lipgloss.NewStyle().Padding(0, 1)
+	}
+}
+
+func TestHeaderPaddingIsLocalToRender(t *testing.T) {
+	labels := []string{"Name", "Status"}
+	table := New().Headers(labels[:1]...).Row("Ada", "Ready")
+
+	want := New().Headers("Name", "").Row("Ada", "Ready").String()
+	if got := table.String(); got != want {
+		t.Errorf("padded table = %q, want %q", got, want)
+	}
+	if labels[1] != "Status" {
+		t.Errorf("render overwrote the caller's second label with %q", labels[1])
+	}
+	if got := table.GetHeaders(); len(got) != 1 || got[0] != "Name" {
+		t.Errorf("headers after render = %q, want [Name]", got)
+	}
+
+	table.Data(NewStringData([]string{"Ada"}))
+	want = New().Headers("Name").Row("Ada").String()
+	if got := table.String(); got != want {
+		t.Errorf("table after removing a column = %q, want %q", got, want)
 	}
 }
 
@@ -124,6 +147,38 @@ func TestTableYOffset(t *testing.T) {
 		Height(8)
 
 	golden.RequireEqual(t, []byte(table.String()))
+}
+
+func TestTableYOffsetPastEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers []string
+	}{
+		{"NoHeaders", nil},
+		{"WithHeaders", []string{"City"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			table := New().
+				Headers(tc.headers...).
+				Height(5).
+				Row("Rome").
+				Row("Oslo").
+				Row("Lima").
+				Row("Paris").
+				YOffset(3)
+			_ = table.String()
+
+			table.ClearRows().Row("Paris")
+			if got := table.String(); !strings.Contains(got, "Paris") {
+				t.Errorf("expected Paris to remain visible, got:\n%s", got)
+			}
+			if got := table.VisibleRows(); got != 1 {
+				t.Errorf("VisibleRows() = %d, want 1", got)
+			}
+		})
+	}
 }
 
 func TestTableBorder(t *testing.T) {
@@ -567,6 +622,27 @@ func TestTableWidths(t *testing.T) {
 		Rows(rows...)
 
 	golden.RequireEqual(t, []byte(table.String()))
+}
+
+func TestFilterWithoutPredicate(t *testing.T) {
+	filter := NewFilter(NewStringData().Item("A").Item("B"))
+	check := func() {
+		t.Helper()
+		if got := filter.Rows(); got != 2 {
+			t.Errorf("want 2 items, got %d", got)
+		}
+		if got := filter.At(0, 0); got != "A" {
+			t.Errorf("want A, got %v", got)
+		}
+	}
+
+	check()
+	filter.Filter(func(i int) bool { return i == 1 })
+	if got := filter.Rows(); got != 1 {
+		t.Errorf("want 1 item, got %d", got)
+	}
+	filter.Filter(nil)
+	check()
 }
 
 func TestFilter(t *testing.T) {
@@ -1712,5 +1788,172 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 	}
 	if got := New().Data(nil).String(); got != "" {
 		t.Errorf("nil data without headers rendered %q, want empty output", got)
+	}
+}
+
+func TestTableVisibleRowsWithNilData(t *testing.T) {
+	t.Parallel()
+
+	t.Run("never rendered", func(t *testing.T) {
+		t.Parallel()
+		if got := New().Data(nil).VisibleRows(); got != 0 {
+			t.Errorf("VisibleRows() = %d, want 0", got)
+		}
+	})
+
+	for _, tc := range []struct {
+		name  string
+		table *Table
+	}{
+		// Rendering all rows sets lastVisibleRowIndex to -2.
+		{"all rows visible", New().Headers("a").Row("b")},
+		// A fixed height that cuts rows off sets it to the last visible row.
+		{"fixed height", New().Headers("a").Rows([]string{"b"}, []string{"c"}, []string{"d"}, []string{"e"}).Height(6)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got == 0 {
+				t.Fatal("expected visible rows before the data is removed")
+			}
+			tc.table.Data(nil)
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() = %d, want 0", got)
+			}
+			// Rendering the nil-data table must keep reporting no visible rows.
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() after re-render = %d, want 0", got)
+			}
+		})
+	}
+}
+
+func TestTableExpandEmptyRow(t *testing.T) {
+	t.Parallel()
+
+	t.Run("DefaultBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().Width(10).Row().String()
+		want := "┌┐\n││\n└┘"
+		if got != want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("NoOuterBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().
+			Width(10).
+			BorderTop(false).
+			BorderBottom(false).
+			BorderLeft(false).
+			BorderRight(false).
+			Row().
+			String()
+		if got != "" {
+			t.Errorf("got %q, want empty string", got)
+		}
+	})
+
+	t.Run("ZeroColumnBorderWidth", func(t *testing.T) {
+		t.Parallel()
+
+		r := newResizer(10, 0, nil, [][]string{{}})
+		r.borderColumn = true
+		if got := r.totalHorizontalBorder(); got != 0 {
+			t.Errorf("totalHorizontalBorder() = %d, want 0", got)
+		}
+	})
+}
+
+func TestTableHeadersWiderThanData(t *testing.T) {
+	t.Parallel()
+	table := New().Headers("Name", "City").Row("Ada")
+	want := "┌────┬────┐\n│Name│City│\n├────┼────┤\n│Ada │    │\n└────┴────┘"
+	if got := table.String(); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := table.GetData().Columns(); got != 1 {
+		t.Errorf("rendering changed the data column count to %d", got)
+	}
+}
+
+func TestTableOverflowWithMissingCells(t *testing.T) {
+	t.Parallel()
+	got := New().
+		Headers("Name", "City").
+		Height(6).
+		StyleFunc(TableStyle).
+		Row("Ada").Row("Ben").Row("Cal").
+		String()
+	// The column without data stays blank in the overflow row.
+	want := strings.Join([]string{
+		"┌──────┬──────┐",
+		"│ Name │ City │",
+		"├──────┼──────┤",
+		"│ Ada  │      │",
+		"│ …    │      │",
+		"└──────┴──────┘",
+	}, "\n")
+	if got := ansi.Strip(got); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A StyleFunc often looks at the row data to style a cell. It must not be
+// called for columns the data doesn't have.
+func TestTableStyleFuncIndexesDataWithMoreHeaders(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		wrap   bool
+		height int
+	}{
+		{"wrap", true, 0},
+		{"no wrap", false, 0},
+		{"overflow", true, 6},
+		{"overflow no wrap", false, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rows := [][]string{{"Ada"}, {"Ben"}, {"Cal"}}
+			table := New().
+				Headers("Name", "City").
+				Rows(rows...).
+				Wrap(tc.wrap).
+				StyleFunc(func(row, col int) lipgloss.Style {
+					if row != HeaderRow && rows[row][col] == "Ben" {
+						return lipgloss.NewStyle().Bold(true)
+					}
+					return lipgloss.NewStyle()
+				})
+			if tc.height > 0 {
+				table.Height(tc.height)
+			}
+			got := ansi.Strip(table.String())
+			if !strings.Contains(got, "│Ada │    │") {
+				t.Errorf("expected an empty cell below City, got:\n%s", got)
+			}
+		})
+	}
+}
+
+// A cell of a column without data looks like an empty one.
+func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
+	for name, style := range map[string]lipgloss.Style{
+		"margin":  lipgloss.NewStyle().Margin(0, 1),
+		"padding": lipgloss.NewStyle().Padding(0, 1),
+		"string":  lipgloss.NewStyle().SetString("x"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := New().Headers("Name", "").Row("Ada").BaseStyle(style).String()
+			want := New().Headers("Name", "").Row("Ada", "").BaseStyle(style).String()
+			if got != want {
+				t.Fatalf("got\n%s\nwant\n%s", got, want)
+			}
+		})
 	}
 }
