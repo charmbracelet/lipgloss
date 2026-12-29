@@ -219,8 +219,9 @@ func ensureParent(nodes Children, item *Tree) (*Tree, int) {
 	parent := nodes.At(j)
 	switch parent := parent.(type) {
 	case *Tree:
-		for i := range item.Children().Length() {
-			parent.Child(item.children.At(i))
+		children := item.Children()
+		for i := range children.Length() {
+			parent.Child(children.At(i))
 		}
 		return parent, j
 	case *Leaf:

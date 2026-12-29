@@ -591,6 +591,16 @@ func TestTreeOffsetClampsNegative(t *testing.T) {
 	}
 }
 
+func TestTreeOffsetAutoNesting(t *testing.T) {
+	subtree := tree.New().Child("A", "B", "C").Offset(1, 1)
+	got := tree.Root("root").Child(tree.Root("parent").Child("existing"), subtree)
+	want := tree.Root("root").Child(tree.Root("parent").Child("existing", "B"))
+
+	if got.String() != want.String() {
+		t.Errorf("auto-nested tree:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestTreeChildAfterSlice(t *testing.T) {
 	tests := []struct {
 		name     string
