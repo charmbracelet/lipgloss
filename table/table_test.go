@@ -126,6 +126,38 @@ func TestTableYOffset(t *testing.T) {
 	golden.RequireEqual(t, []byte(table.String()))
 }
 
+func TestTableYOffsetPastEnd(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers []string
+	}{
+		{"NoHeaders", nil},
+		{"WithHeaders", []string{"City"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			table := New().
+				Headers(tc.headers...).
+				Height(5).
+				Row("Rome").
+				Row("Oslo").
+				Row("Lima").
+				Row("Paris").
+				YOffset(3)
+			_ = table.String()
+
+			table.ClearRows().Row("Paris")
+			if got := table.String(); !strings.Contains(got, "Paris") {
+				t.Errorf("expected Paris to remain visible, got:\n%s", got)
+			}
+			if got := table.VisibleRows(); got != 1 {
+				t.Errorf("VisibleRows() = %d, want 1", got)
+			}
+		})
+	}
+}
+
 func TestTableBorder(t *testing.T) {
 	rows := [][]string{
 		{"Chinese", "Nǐn hǎo", "Nǐ hǎo"},
