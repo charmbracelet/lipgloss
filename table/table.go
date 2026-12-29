@@ -523,15 +523,22 @@ func (t *Table) constructRow(index int, row []string) string {
 		cells = append(cells, left)
 	}
 
+	dataColumns := t.data.Columns()
 	for c := range t.widths {
-		cell := "…"
-		if !isOverflow {
-			cell = row[c]
-		}
+		// Columns that only have a header render empty cells. They aren't in
+		// the data, which a StyleFunc may index.
+		var cell string
+		cellStyle := t.baseStyle
+		if c < dataColumns {
+			cell = "…"
+			if !isOverflow {
+				cell = row[c]
+			}
 
-		cellStyle := t.style(index, c)
-		if !t.wrap {
-			cell = t.truncateCell(cell, index, c)
+			cellStyle = t.style(index, c)
+			if !t.wrap {
+				cell = t.truncateCell(cell, index, c)
+			}
 		}
 		cells = append(cells, cellStyle.
 			// Account for the margins in the cell sizing.

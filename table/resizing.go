@@ -73,6 +73,7 @@ func (t *Table) resize(headers []string, rows [][]string) {
 	}
 
 	r.rowHeights = r.defaultRowHeights()
+	dataColumns := t.data.Columns()
 
 	for i, row := range allRows {
 		r.yPaddings[i] = make([]int, len(row))
@@ -85,6 +86,11 @@ func (t *Table) resize(headers []string, rows [][]string) {
 			rowIndex := i
 			if hasHeaders {
 				rowIndex--
+			}
+			// Cells padded to fit the headers aren't in the data, which a
+			// StyleFunc may index.
+			if rowIndex != HeaderRow && j >= dataColumns {
+				continue
 			}
 			style := styleFunc(rowIndex, j)
 
