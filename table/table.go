@@ -314,10 +314,13 @@ func (t *Table) VisibleRows() int {
 	if t.data == nil {
 		return 0
 	}
-	if t.lastVisibleRowIndex == -2 {
-		return t.data.Rows() - t.firstVisibleRowIndex
+	// The data can shrink or be cleared while the indexes still refer to
+	// the previous render. Only count rows that still exist.
+	end := t.data.Rows()
+	if t.lastVisibleRowIndex != -2 {
+		end = min(end, t.lastVisibleRowIndex+1)
 	}
-	return t.lastVisibleRowIndex - t.firstVisibleRowIndex + 1
+	return max(0, end-t.firstVisibleRowIndex)
 }
 
 // Wrap dictates whether or not the table content should wrap.

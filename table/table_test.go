@@ -1791,6 +1791,34 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 	}
 }
 
+func TestTableVisibleRowsAfterDataShrinks(t *testing.T) {
+	t.Parallel()
+
+	if got := New().VisibleRows(); got != 0 {
+		t.Errorf("new table: VisibleRows() = %d, want 0", got)
+	}
+
+	for _, tc := range []struct{ offset, want int }{
+		{0, 1}, // The first row is still visible.
+		{2, 0}, // The previous viewport is past the remaining row.
+	} {
+		tbl := New().Row("a").Row("b").Row("c").Row("d").Row("e").Height(5).YOffset(tc.offset)
+		_ = tbl.String()
+		tbl.Data(NewStringData([]string{"a"}))
+		if got := tbl.VisibleRows(); got != tc.want {
+			t.Errorf("offset %d: VisibleRows() after shrinking = %d, want %d", tc.offset, got, tc.want)
+		}
+		tbl.ClearRows()
+		if got := tbl.VisibleRows(); got != 0 {
+			t.Errorf("offset %d: VisibleRows() after ClearRows() = %d, want 0", tc.offset, got)
+		}
+		_ = tbl.String()
+		if got := tbl.VisibleRows(); got != 0 {
+			t.Errorf("offset %d: VisibleRows() after re-render = %d, want 0", tc.offset, got)
+		}
+	}
+}
+
 func TestTableVisibleRowsWithNilData(t *testing.T) {
 	t.Parallel()
 
