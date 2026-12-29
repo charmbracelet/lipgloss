@@ -1862,3 +1862,20 @@ func TestTableStyleFuncIndexesDataWithMoreHeaders(t *testing.T) {
 		})
 	}
 }
+
+// A cell of a column without data looks like an empty one.
+func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
+	for name, style := range map[string]lipgloss.Style{
+		"margin":  lipgloss.NewStyle().Margin(0, 1),
+		"padding": lipgloss.NewStyle().Padding(0, 1),
+		"string":  lipgloss.NewStyle().SetString("x"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := New().Headers("Name", "").Row("Ada").BaseStyle(style).String()
+			want := New().Headers("Name", "").Row("Ada", "").BaseStyle(style).String()
+			if got != want {
+				t.Fatalf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}

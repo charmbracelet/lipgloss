@@ -528,7 +528,7 @@ func (t *Table) constructRow(index int, row []string) string {
 		// Columns that only have a header render empty cells. They aren't in
 		// the data, which a StyleFunc may index.
 		var cell string
-		cellStyle := t.baseStyle
+		cellStyle := lipgloss.NewStyle().Inherit(t.baseStyle)
 		if c < dataColumns {
 			cell = "…"
 			if !isOverflow {
