@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
 
 	"charm.land/lipgloss/v2"
@@ -1866,4 +1867,93 @@ func TestTableExpandEmptyRow(t *testing.T) {
 			t.Errorf("totalHorizontalBorder() = %d, want 0", got)
 		}
 	})
+}
+
+func TestTableHeadersWiderThanData(t *testing.T) {
+	t.Parallel()
+	table := New().Headers("Name", "City").Row("Ada")
+	want := "┌────┬────┐\n│Name│City│\n├────┼────┤\n│Ada │    │\n└────┴────┘"
+	if got := table.String(); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := table.GetData().Columns(); got != 1 {
+		t.Errorf("rendering changed the data column count to %d", got)
+	}
+}
+
+func TestTableOverflowWithMissingCells(t *testing.T) {
+	t.Parallel()
+	got := New().
+		Headers("Name", "City").
+		Height(6).
+		StyleFunc(TableStyle).
+		Row("Ada").Row("Ben").Row("Cal").
+		String()
+	// The column without data stays blank in the overflow row.
+	want := strings.Join([]string{
+		"┌──────┬──────┐",
+		"│ Name │ City │",
+		"├──────┼──────┤",
+		"│ Ada  │      │",
+		"│ …    │      │",
+		"└──────┴──────┘",
+	}, "\n")
+	if got := ansi.Strip(got); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// A StyleFunc often looks at the row data to style a cell. It must not be
+// called for columns the data doesn't have.
+func TestTableStyleFuncIndexesDataWithMoreHeaders(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		wrap   bool
+		height int
+	}{
+		{"wrap", true, 0},
+		{"no wrap", false, 0},
+		{"overflow", true, 6},
+		{"overflow no wrap", false, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rows := [][]string{{"Ada"}, {"Ben"}, {"Cal"}}
+			table := New().
+				Headers("Name", "City").
+				Rows(rows...).
+				Wrap(tc.wrap).
+				StyleFunc(func(row, col int) lipgloss.Style {
+					if row != HeaderRow && rows[row][col] == "Ben" {
+						return lipgloss.NewStyle().Bold(true)
+					}
+					return lipgloss.NewStyle()
+				})
+			if tc.height > 0 {
+				table.Height(tc.height)
+			}
+			got := ansi.Strip(table.String())
+			if !strings.Contains(got, "│Ada │    │") {
+				t.Errorf("expected an empty cell below City, got:\n%s", got)
+			}
+		})
+	}
+}
+
+// A cell of a column without data looks like an empty one.
+func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
+	for name, style := range map[string]lipgloss.Style{
+		"margin":  lipgloss.NewStyle().Margin(0, 1),
+		"padding": lipgloss.NewStyle().Padding(0, 1),
+		"string":  lipgloss.NewStyle().SetString("x"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := New().Headers("Name", "").Row("Ada").BaseStyle(style).String()
+			want := New().Headers("Name", "").Row("Ada", "").BaseStyle(style).String()
+			if got != want {
+				t.Fatalf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
 }

@@ -44,9 +44,8 @@ import (
 // Location: 6 / 10
 //
 // The biggest difference is 15 - 2, so we can shrink the 2nd column by 13.
-func (t *Table) resize(headers []string) {
+func (t *Table) resize(headers []string, rows [][]string) {
 	hasHeaders := len(headers) > 0
-	rows := DataToMatrix(t.data)
 	r := newResizer(t.width, t.height, headers, rows)
 	r.wrap = t.wrap
 	r.borderColumn = t.borderColumn
@@ -74,6 +73,7 @@ func (t *Table) resize(headers []string) {
 	}
 
 	r.rowHeights = r.defaultRowHeights()
+	dataColumns := t.data.Columns()
 
 	for i, row := range allRows {
 		r.yPaddings[i] = make([]int, len(row))
@@ -86,6 +86,11 @@ func (t *Table) resize(headers []string) {
 			rowIndex := i
 			if hasHeaders {
 				rowIndex--
+			}
+			// Cells padded to fit the headers aren't in the data, which a
+			// StyleFunc may index.
+			if rowIndex != HeaderRow && j >= dataColumns {
+				continue
 			}
 			style := styleFunc(rowIndex, j)
 
