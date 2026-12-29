@@ -504,19 +504,19 @@ func renderHorizontalEdge(left, middle, right string, width int) string {
 	rightWidth := ansi.StringWidth(right)
 
 	runes := []rune(middle)
+	widths := make([]int, len(runes)) // measured once, not per column
+	for k, r := range runes {
+		widths[k] = max(ansi.StringWidth(string(r)), 1)
+	}
 	j := 0
 
 	out := strings.Builder{}
+	out.Grow(len(left) + width*utf8.UTFMax + len(right))
 	out.WriteString(left)
 
 	for i := 0; i < width-leftWidth-rightWidth; {
-		r := runes[j]
-		out.WriteRune(r)
-		runeWidth := ansi.StringWidth(string(r))
-		if runeWidth < 1 {
-			runeWidth = 1
-		}
-		i += runeWidth
+		out.WriteRune(runes[j])
+		i += widths[j]
 		j++
 		if j >= len(runes) {
 			j = 0
