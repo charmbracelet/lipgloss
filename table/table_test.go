@@ -1827,3 +1827,43 @@ func TestTableVisibleRowsWithNilData(t *testing.T) {
 		})
 	}
 }
+
+func TestTableExpandEmptyRow(t *testing.T) {
+	t.Parallel()
+
+	t.Run("DefaultBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().Width(10).Row().String()
+		want := "┌┐\n││\n└┘"
+		if got != want {
+			t.Errorf("got:\n%s\nwant:\n%s", got, want)
+		}
+	})
+
+	t.Run("NoOuterBorders", func(t *testing.T) {
+		t.Parallel()
+
+		got := New().
+			Width(10).
+			BorderTop(false).
+			BorderBottom(false).
+			BorderLeft(false).
+			BorderRight(false).
+			Row().
+			String()
+		if got != "" {
+			t.Errorf("got %q, want empty string", got)
+		}
+	})
+
+	t.Run("ZeroColumnBorderWidth", func(t *testing.T) {
+		t.Parallel()
+
+		r := newResizer(10, 0, nil, [][]string{{}})
+		r.borderColumn = true
+		if got := r.totalHorizontalBorder(); got != 0 {
+			t.Errorf("totalHorizontalBorder() = %d, want 0", got)
+		}
+	})
+}

@@ -209,7 +209,7 @@ func (r *resizer) detectTableWidth() int {
 func (r *resizer) expandTableWidth() (colWidths []int) {
 	colWidths = r.maxColumnWidths()
 
-	for {
+	for len(colWidths) > 0 {
 		totalWidth := sum(colWidths) + r.totalHorizontalBorder()
 		if totalWidth >= r.tableWidth {
 			break
@@ -438,7 +438,7 @@ func (r *resizer) yPaddingForCell(i, j int) int {
 
 // totalHorizontalBorder returns the total border.
 func (r *resizer) totalHorizontalBorder() int {
-	return btoi(r.borderLeft) + btoi(r.borderRight) + (r.columnCount()-1)*btoi(r.borderColumn)
+	return btoi(r.borderLeft) + btoi(r.borderRight) + max(0, r.columnCount()-1)*btoi(r.borderColumn)
 }
 
 // detectContentHeight detects the content height.
