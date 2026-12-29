@@ -1789,3 +1789,41 @@ func TestTableRendersNilDataWithHeaders(t *testing.T) {
 		t.Errorf("nil data without headers rendered %q, want empty output", got)
 	}
 }
+
+func TestTableVisibleRowsWithNilData(t *testing.T) {
+	t.Parallel()
+
+	t.Run("never rendered", func(t *testing.T) {
+		t.Parallel()
+		if got := New().Data(nil).VisibleRows(); got != 0 {
+			t.Errorf("VisibleRows() = %d, want 0", got)
+		}
+	})
+
+	for _, tc := range []struct {
+		name  string
+		table *Table
+	}{
+		// Rendering all rows sets lastVisibleRowIndex to -2.
+		{"all rows visible", New().Headers("a").Row("b")},
+		// A fixed height that cuts rows off sets it to the last visible row.
+		{"fixed height", New().Headers("a").Rows([]string{"b"}, []string{"c"}, []string{"d"}, []string{"e"}).Height(6)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got == 0 {
+				t.Fatal("expected visible rows before the data is removed")
+			}
+			tc.table.Data(nil)
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() = %d, want 0", got)
+			}
+			// Rendering the nil-data table must keep reporting no visible rows.
+			_ = tc.table.String()
+			if got := tc.table.VisibleRows(); got != 0 {
+				t.Errorf("VisibleRows() after re-render = %d, want 0", got)
+			}
+		})
+	}
+}
