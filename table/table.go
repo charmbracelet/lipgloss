@@ -2,6 +2,7 @@
 package table
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -352,8 +353,17 @@ func (t *Table) String() string {
 		copy(headers, t.headers)
 	}
 
-	// Do all the sizing calculations for width and height.
 	rows := dataToMatrix(t.data, len(headers))
+
+	// Convert tabs before measuring. They have no width of their own, but
+	// become spaces once the cell is rendered.
+	headers = slices.Clone(headers)
+	t.convertTabs(HeaderRow, headers)
+	for i, row := range rows {
+		t.convertTabs(i, row)
+	}
+
+	// Do all the sizing calculations for width and height.
 	t.resize(headers, rows)
 
 	var sb strings.Builder
@@ -393,6 +403,24 @@ func (t *Table) String() string {
 		MaxHeight(min(t.height, t.computeHeight())).
 		MaxWidth(t.width).
 		Render(strings.TrimSuffix(sb.String(), "\n"))
+}
+
+// convertTabs replaces the tabs in the cells of a row with spaces, according to
+// the tab width of each cell's style.
+func (t *Table) convertTabs(row int, cells []string) {
+	for col, cell := range cells {
+		if !strings.Contains(cell, "\t") {
+			continue
+		}
+		// GetTabWidth is 0 both for an unset width and for TabWidth(0), so
+		// inherit the default to tell them apart.
+		defaults := lipgloss.NewStyle().TabWidth(4) //nolint:mnd
+		tabWidth := t.style(row, col).Inherit(defaults).GetTabWidth()
+		if tabWidth == lipgloss.NoTabConversion {
+			continue
+		}
+		cells[col] = strings.ReplaceAll(cell, "\t", strings.Repeat(" ", tabWidth))
+	}
 }
 
 // computeHeight computes the height of the table in its current configuration.

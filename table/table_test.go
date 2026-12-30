@@ -1957,3 +1957,35 @@ func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
 		})
 	}
 }
+
+// Tabs have no width of their own, but become spaces when a cell is rendered.
+func TestTableCellsWithTabs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		style lipgloss.Style
+		wrap  bool
+		want  string
+	}{
+		{"default", lipgloss.NewStyle(), true, "a    b"},
+		{"no wrap", lipgloss.NewStyle(), false, "a    b"},
+		{"tab width", lipgloss.NewStyle().TabWidth(2), true, "a  b"},
+		{"zero tab width", lipgloss.NewStyle().TabWidth(0), true, "ab"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			render := func(headers []string, cell string) string {
+				return New().Headers(headers...).Row("x").Row(cell).BaseStyle(tc.style).Wrap(tc.wrap).String()
+			}
+			headers := []string{"a\tb"}
+			got := render(headers, "a\tb")
+			want := render([]string{tc.want}, tc.want)
+			if got != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+			if headers[0] != "a\tb" {
+				t.Errorf("rendering changed the headers to %q", headers)
+			}
+		})
+	}
+}
