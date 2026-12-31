@@ -1957,3 +1957,78 @@ func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
 		})
 	}
 }
+
+func TestTableOverflowRowVerticalPadding(t *testing.T) {
+	t.Parallel()
+
+	pad := lipgloss.NewStyle().Padding(1, 1)
+	flat := lipgloss.NewStyle().Padding(0, 1)
+
+	tests := []struct {
+		name        string
+		table       *Table
+		want        string
+		wantVisible int
+	}{
+		{
+			name: "padded data with unpadded header",
+			table: New().Headers("Name").Row("Ada").Row("Ben").Row("Cal").Height(7).
+				StyleFunc(func(row, _ int) lipgloss.Style {
+					if row == HeaderRow {
+						return flat
+					}
+					return pad
+				}),
+			want:        "┌──────┐\n│ Name │\n├──────┤\n│      │\n│ …    │\n│      │\n└──────┘",
+			wantVisible: 0,
+		},
+		{
+			name: "padded header with unpadded data",
+			table: New().Headers("Name").Row("Ada").Row("Ben").Row("Cal").Height(7).
+				StyleFunc(func(row, _ int) lipgloss.Style {
+					if row == HeaderRow {
+						return pad
+					}
+					return flat
+				}),
+			want:        "┌──────┐\n│      │\n│ Name │\n│      │\n├──────┤\n│ …    │\n└──────┘",
+			wantVisible: 0,
+		},
+		{
+			name: "alternating row padding fits exact height",
+			table: New().Headers("Name").Row("Ada").Row("Ben").Height(8).
+				StyleFunc(func(row, _ int) lipgloss.Style {
+					if row == 0 {
+						return pad
+					}
+					return flat
+				}),
+			want:        "┌──────┐\n│ Name │\n├──────┤\n│      │\n│ Ada  │\n│      │\n│ Ben  │\n└──────┘",
+			wantVisible: 2,
+		},
+		{
+			name: "non-first column vertical padding",
+			table: New().Headers("ID", "Notes").Row("1", "Ada").Row("2", "Ben").Row("3", "Cal").Height(8).
+				StyleFunc(func(row, col int) lipgloss.Style {
+					if row != HeaderRow && col == 1 {
+						return pad
+					}
+					return flat
+				}),
+			want:        "┌────┬───────┐\n│ ID │ Notes │\n├────┼───────┤\n│ …  │       │\n│    │ …     │\n│    │       │\n└────┴───────┘",
+			wantVisible: 0,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := ansi.Strip(tc.table.String()); got != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
+			}
+			if got := tc.table.VisibleRows(); got != tc.wantVisible {
+				t.Errorf("VisibleRows() = %d, want %d", got, tc.wantVisible)
+			}
+		})
+	}
+}

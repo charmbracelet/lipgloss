@@ -2,6 +2,7 @@ package table
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -441,6 +442,14 @@ func (r *resizer) yPaddingForCell(i, j int) int {
 	return r.yPaddings[i][j]
 }
 
+// yPaddingForRow returns the maximum vertical frame size across a row's cells.
+func (r *resizer) yPaddingForRow(i int) int {
+	if i < 0 || i >= len(r.yPaddings) || len(r.yPaddings[i]) == 0 {
+		return 0
+	}
+	return slices.Max(r.yPaddings[i])
+}
+
 // totalHorizontalBorder returns the total border.
 func (r *resizer) totalHorizontalBorder() int {
 	return btoi(r.borderLeft) + btoi(r.borderRight) + max(0, r.columnCount()-1)*btoi(r.borderColumn)
@@ -489,7 +498,7 @@ func (r *resizer) visibleRowIndexes() (firstVisibleRowIndex, lastVisibleRowIndex
 	// First add rows at the bottom until we reach the available height, or the last row.
 	for available > 0 && lastVisibleRowIndex < lastIndex {
 		row := r.rowHeights[lastVisibleRowIndex+1+btoi(hasHeaders)] + btoi(r.borderRow)
-		overflow := bton(lastVisibleRowIndex+1 < lastIndex, 1+btoi(r.borderRow)+r.yPaddingForCell(lastVisibleRowIndex+2, 0))
+		overflow := bton(lastVisibleRowIndex+1 < lastIndex, 1+btoi(r.borderRow)+r.yPaddingForRow(lastVisibleRowIndex+2+btoi(hasHeaders)))
 
 		if available-row-overflow < 0 {
 			break
@@ -517,7 +526,7 @@ func (r *resizer) visibleRowIndexes() (firstVisibleRowIndex, lastVisibleRowIndex
 		return firstVisibleRowIndex, -2, 0
 	}
 
-	overflow := 1 + r.yPaddingForCell(lastVisibleRowIndex+1, 0)
+	overflow := 1 + r.yPaddingForRow(lastVisibleRowIndex+1+btoi(hasHeaders))
 
 	return firstVisibleRowIndex, lastVisibleRowIndex, overflow
 }
