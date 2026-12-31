@@ -179,7 +179,8 @@ func TestStyleInherit(t *testing.T) {
 		Foreground(Color("#ffffff")).
 		Background(Color("#111111")).
 		Margin(1, 1, 1, 1).
-		Padding(1, 1, 1, 1)
+		Padding(1, 1, 1, 1).
+		Hyperlink("https://charm.land", "id=1")
 
 	i := NewStyle().Inherit(s)
 
@@ -193,6 +194,10 @@ func TestStyleInherit(t *testing.T) {
 	requireEqual(t, s.GetFaint(), i.GetFaint())
 	requireEqual(t, s.GetForeground(), i.GetForeground())
 	requireEqual(t, s.GetBackground(), i.GetBackground())
+	sLink, sParams := s.GetHyperlink()
+	iLink, iParams := i.GetHyperlink()
+	requireEqual(t, sLink, iLink)
+	requireEqual(t, sParams, iParams)
 
 	requireNotEqual(t, s.GetMarginLeft(), i.GetMarginLeft())
 	requireNotEqual(t, s.GetMarginRight(), i.GetMarginRight())
