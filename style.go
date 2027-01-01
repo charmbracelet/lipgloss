@@ -452,7 +452,7 @@ func (s Style) Render(strs ...string) string {
 					state = newState
 				}
 			} else {
-				b.WriteString(te.Styled(line))
+				b.WriteString(styleLinePreservingNested(line, te))
 			}
 		}
 
@@ -540,6 +540,77 @@ func (s Style) Render(strs ...string) string {
 	}
 
 	return str
+}
+
+// styleLinePreservingNested applies st to a single line that may already
+// contain ANSI escape sequences. The sequences are passed through untouched,
+// but the outer style is re-applied after every full reset emitted by a nested
+// render, so the remainder of the line (including trailing whitespace and the
+// padding added later by alignment) keeps the outer colours.
+//
+// See https://github.com/charmbracelet/lipgloss/issues/209.
+func styleLinePreservingNested(line string, st ansi.Style) string {
+	if len(st) == 0 {
+		return line
+	}
+
+	prefix := st.String()
+	if !strings.ContainsRune(line, '\x1b') {
+		return prefix + line + ansi.ResetStyle
+	}
+
+	var b strings.Builder
+	b.WriteString(prefix)
+
+	// styled tracks whether the outer style is currently in effect. Nested
+	// renders end with a full reset, which drops it; re-emit the prefix when
+	// unstyled text or another nested style follows.
+	styled := true
+
+	var state byte
+	for len(line) > 0 {
+		seq, width, n, newState := ansi.DecodeSequence(line, state, nil)
+		if n == 0 {
+			break
+		}
+		if width == 0 {
+			// A nested render ends with a full reset and the next nested
+			// render may immediately start its own SGR sequence. That
+			// sequence usually sets only some attributes, so the outer
+			// style has to be put back before it, otherwise the attributes
+			// it does not set are lost. The nested sequence still wins for
+			// the attributes it does set, because it is written after.
+			if !isFullReset(seq) && isSGR(seq) && !styled {
+				b.WriteString(prefix)
+				styled = true
+			}
+			b.WriteString(seq)
+			if isFullReset(seq) {
+				styled = false
+			}
+		} else {
+			if !styled {
+				b.WriteString(prefix)
+				styled = true
+			}
+			b.WriteString(seq)
+		}
+		line = line[n:]
+		state = newState
+	}
+
+	b.WriteString(ansi.ResetStyle)
+	return b.String()
+}
+
+// isFullReset reports whether seq resets every style attribute.
+func isFullReset(seq string) bool {
+	return seq == ansi.ResetStyle || seq == "\x1b[0m"
+}
+
+// isSGR reports whether seq is a select graphic rendition sequence.
+func isSGR(seq string) bool {
+	return len(seq) > 2 && strings.HasPrefix(seq, "\x1b[") && seq[len(seq)-1] == 'm'
 }
 
 // isSpaceSequence reports whether the given grapheme consists solely of
