@@ -22,7 +22,7 @@ func (n NodeChildren) Append(child Node) NodeChildren {
 
 // Remove removes a child from the list at the given index.
 func (n NodeChildren) Remove(index int) NodeChildren {
-	if index < 0 || len(n) < index+1 {
+	if index < 0 || index >= len(n) {
 		return n
 	}
 	n = slices.Delete(n, index, index+1)

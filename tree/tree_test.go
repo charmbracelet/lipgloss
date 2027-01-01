@@ -1,6 +1,7 @@
 package tree_test
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -400,9 +401,11 @@ func TestFilter(t *testing.T) {
 }
 
 func TestNodeDataRemoveOutOfBounds(t *testing.T) {
-	data := tree.NewStringData("a")
-	if l := data.Length(); l != 1 {
-		t.Errorf("want data to contain 1 items, has %d", l)
+	data := tree.NodeChildren{tree.Root("a")}
+	for _, index := range []int{-1, len(data), math.MaxInt} {
+		if got := data.Remove(index); !slices.Equal(got, data) {
+			t.Errorf("Remove(%d) = %v, want %v", index, got, data)
+		}
 	}
 }
 
