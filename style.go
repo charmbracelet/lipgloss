@@ -236,7 +236,7 @@ func (s Style) Copy() Style {
 //
 // Margins, padding, and underlying string values are not inherited.
 func (s Style) Inherit(i Style) Style {
-	for k := boldKey; k <= transformKey; k <<= 1 {
+	for k := boldKey; k <= linkParamsKey; k <<= 1 {
 		if !i.isSet(k) {
 			continue
 		}
@@ -248,6 +248,12 @@ func (s Style) Inherit(i Style) Style {
 		case paddingTopKey, paddingRightKey, paddingBottomKey, paddingLeftKey:
 			// Padding is not inherited
 			continue
+		case linkParamsKey:
+			// Params belong to the parent link, don't pair them with a
+			// link the child already set itself.
+			if s.isSet(linkKey) {
+				continue
+			}
 		case backgroundKey:
 			// The margins also inherit the background color
 			if !s.isSet(marginBackgroundKey) && !i.isSet(marginBackgroundKey) {
