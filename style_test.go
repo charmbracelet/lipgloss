@@ -458,6 +458,23 @@ func TestStyleValue(t *testing.T) {
 func TestCustomPaddingChar(t *testing.T) {
 	s := NewStyle().Padding(0, 3).PaddingChar('x')
 	requireEqual(t, "xxxTESTxxx", s.Render("TEST"))
+
+	s = NewStyle().Padding(1, 2).PaddingChar('.')
+	requireEqual(t, "......\n..hi..\n......", s.Render("hi"))
+
+	s = NewStyle().Padding(1).PaddingChar('中')
+	requireEqual(t, "中中中\n中hi中\n中中中", s.Render("hi"))
+}
+
+func TestCustomMarginChar(t *testing.T) {
+	s := NewStyle().Margin(1, 2).MarginChar('.')
+	requireEqual(t, "......\n..hi..\n......", s.Render("hi"))
+
+	s = NewStyle().Margin(1).MarginChar('中')
+	requireEqual(t, "中中中\n中hi中\n中中中", s.Render("hi"))
+
+	// A wide rune cannot fill an odd width: the last cell is a space.
+	requireEqual(t, "中中中 \n中abc中\n中中中 ", s.Render("abc"))
 }
 
 func TestTabConversion(t *testing.T) {

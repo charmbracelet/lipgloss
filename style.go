@@ -485,12 +485,18 @@ func (s Style) Render(strs ...string) string {
 			str = padRight(str, rightPadding, st, padChar)
 		}
 
-		if topPadding > 0 {
-			str = strings.Repeat("\n", topPadding) + str
-		}
-
-		if bottomPadding > 0 {
-			str += strings.Repeat("\n", bottomPadding)
+		if topPadding > 0 || bottomPadding > 0 {
+			// Empty rows are filled with spaces when the lines are aligned
+			// below, so only build them for a custom padding character.
+			var row string
+			if padChar != ' ' {
+				_, w := getLines(str)
+				row = repeatToWidth(padChar, w)
+				if colorWhitespace || styleWhitespace {
+					row = teWhitespace.Styled(row)
+				}
+			}
+			str = strings.Repeat(row+"\n", topPadding) + str + strings.Repeat("\n"+row, bottomPadding)
 		}
 	}
 
@@ -594,7 +600,7 @@ func (s Style) applyMargins(str string, inline bool) string {
 	// Top/bottom margin
 	if !inline {
 		_, width := getLines(str)
-		spaces := strings.Repeat(" ", width)
+		spaces := repeatToWidth(marginChar, width)
 
 		// Style each margin line on its own so the reset lands before the
 		// newline, not at the start of the next line (see #115).
@@ -609,6 +615,15 @@ func (s Style) applyMargins(str string, inline bool) string {
 	}
 
 	return str
+}
+
+// repeatToWidth repeats r to fill width cells. Wide runes are repeated fewer
+// times so the row is not wider than the block, and any cell left over is a
+// space.
+func repeatToWidth(r rune, width int) string {
+	_, w := getLines(string(r))
+	w = max(1, w)
+	return strings.Repeat(string(r), width/w) + strings.Repeat(" ", width%w)
 }
 
 // Apply left padding.
