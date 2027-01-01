@@ -1965,6 +1965,74 @@ func TestTableStyleFuncIndexesDataWithMoreHeaders(t *testing.T) {
 	}
 }
 
+// Cells wrap at their own padding, so a wider header or row must not add blank
+// lines to the other rows of the column.
+func TestTableRowHeightWithMixedPadding(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		width     int
+		paddedRow int
+		want      string
+	}{
+		{
+			name:      "header",
+			width:     42,
+			paddedRow: HeaderRow,
+			want: `┌──────────┬─────────────────────────────┐
+│   Name   │   Notes                     │
+├──────────┼─────────────────────────────┤
+│ Kini     │ Likes long walks by the sea │
+│ Eli      │ Plays the cello at night    │
+└──────────┴─────────────────────────────┘`,
+		},
+		{
+			name:      "row",
+			width:     42,
+			paddedRow: 1,
+			want: `┌──────────┬─────────────────────────────┐
+│ Name     │ Notes                       │
+├──────────┼─────────────────────────────┤
+│ Kini     │ Likes long walks by the sea │
+│   Eli    │   Plays the cello at        │
+│          │   night                     │
+└──────────┴─────────────────────────────┘`,
+		},
+		{
+			name:      "header with wrapped rows",
+			width:     36,
+			paddedRow: HeaderRow,
+			want: `┌──────────┬───────────────────────┐
+│   Name   │   Notes               │
+├──────────┼───────────────────────┤
+│ Kini     │ Likes long walks by   │
+│          │ the sea               │
+│ Eli      │ Plays the cello at    │
+│          │ night                 │
+└──────────┴───────────────────────┘`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := New().
+				Width(tc.width).
+				Headers("Name", "Notes").
+				Row("Kini", "Likes long walks by the sea").
+				Row("Eli", "Plays the cello at night").
+				StyleFunc(func(row, _ int) lipgloss.Style {
+					if row == tc.paddedRow {
+						return lipgloss.NewStyle().Padding(0, 3)
+					}
+					return lipgloss.NewStyle().Padding(0, 1)
+				}).
+				String()
+			if got != tc.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
 // A cell of a column without data looks like an empty one.
 func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
 	for name, style := range map[string]lipgloss.Style{
