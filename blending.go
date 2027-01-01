@@ -3,7 +3,6 @@ package lipgloss
 import (
 	"image/color"
 	"math"
-	"slices"
 
 	"github.com/lucasb-eyer/go-colorful"
 )
@@ -20,17 +19,15 @@ func Blend1D(steps int, stops ...color.Color) []color.Color {
 		steps = 0
 	}
 
-	if steps <= len(stops) {
-		return stops[:steps]
-	}
-
 	// Ensure they didn't provide any nil colors.
-	stops = slices.DeleteFunc(stops, func(c color.Color) bool {
-		return c == nil
-	})
+	stops = filterNonNilColors(stops)
 
 	if len(stops) == 0 {
 		return nil // We can't safely fallback.
+	}
+
+	if steps <= len(stops) {
+		return stops[:steps]
 	}
 
 	// If they only provided one valid color (or some nil colors), we will just return
@@ -126,9 +123,7 @@ func Blend2D(width, height int, angle float64, stops ...color.Color) []color.Col
 	}
 
 	// Ensure they didn't provide any nil colors.
-	stops = slices.DeleteFunc(stops, func(c color.Color) bool {
-		return c == nil
-	})
+	stops = filterNonNilColors(stops)
 
 	if len(stops) == 0 {
 		return nil // We can't safely fallback.
@@ -193,4 +188,16 @@ func Blend2D(width, height int, angle float64, stops ...color.Color) []color.Col
 	}
 
 	return result
+}
+
+// filterNonNilColors returns a new slice containing only non-nil colors so the
+// caller's slice is never mutated.
+func filterNonNilColors(stops []color.Color) []color.Color {
+	valid := make([]color.Color, 0, len(stops))
+	for _, c := range stops {
+		if c != nil {
+			valid = append(valid, c)
+		}
+	}
+	return valid
 }

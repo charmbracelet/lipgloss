@@ -352,3 +352,51 @@ func BenchmarkBlend2D(b *testing.B) {
 		Blend2D(100, 50, 45, stops...)
 	}
 }
+
+func TestBlend1DNilStops(t *testing.T) {
+	t.Parallel()
+
+	red := color.RGBA{R: 255, G: 0, B: 0, A: 255}
+	blue := color.RGBA{R: 0, G: 0, B: 255, A: 255}
+
+	t.Run("all-nil-stops", func(t *testing.T) {
+		t.Parallel()
+		got := Blend1D(2, nil, nil)
+		if got != nil {
+			t.Fatalf("Blend1D(2, nil, nil) = %v, want nil", got)
+		}
+	})
+
+	t.Run("steps-le-raw-stops-with-leading-nil", func(t *testing.T) {
+		t.Parallel()
+		got := Blend1D(2, nil, red, blue)
+		if len(got) != 2 {
+			t.Fatalf("len(got) = %d, want 2", len(got))
+		}
+		expectColorMatches(t, got[0], red)
+		expectColorMatches(t, got[1], blue)
+	})
+
+	t.Run("steps-gt-valid-stops-but-le-raw-stops", func(t *testing.T) {
+		t.Parallel()
+		got := Blend1D(2, nil, red)
+		if len(got) != 2 {
+			t.Fatalf("len(got) = %d, want 2", len(got))
+		}
+		expectColorMatches(t, got[0], red)
+		expectColorMatches(t, got[1], red)
+	})
+
+	t.Run("does-not-mutate-caller-stops-slice", func(t *testing.T) {
+		t.Parallel()
+		stops := []color.Color{nil, red, blue}
+		_ = Blend1D(5, stops...)
+		if stops[0] != nil || stops[1] != red || stops[2] != blue {
+			t.Fatalf("Blend1D mutated caller stops slice: got %v", stops)
+		}
+		_ = Blend2D(3, 3, 0, stops...)
+		if stops[0] != nil || stops[1] != red || stops[2] != blue {
+			t.Fatalf("Blend2D mutated caller stops slice: got %v", stops)
+		}
+	})
+}
