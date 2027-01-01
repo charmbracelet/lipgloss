@@ -49,6 +49,7 @@ func (t *Table) resize(headers []string, rows [][]string) {
 	r := newResizer(t.width, t.height, headers, rows)
 	r.wrap = t.wrap
 	r.borderColumn = t.borderColumn
+	r.xPaddings = make([][]int, len(r.allRows))
 	r.yPaddings = make([][]int, len(r.allRows))
 
 	r.yOffset = t.yOffset
@@ -76,6 +77,7 @@ func (t *Table) resize(headers []string, rows [][]string) {
 	dataColumns := t.data.Columns()
 
 	for i, row := range allRows {
+		r.xPaddings[i] = make([]int, len(row))
 		r.yPaddings[i] = make([]int, len(row))
 
 		for j := range row {
@@ -94,7 +96,8 @@ func (t *Table) resize(headers []string, rows [][]string) {
 			}
 			style := styleFunc(rowIndex, j)
 
-			column.xPadding = max(column.xPadding, style.GetHorizontalFrameSize())
+			r.xPaddings[i][j] = style.GetHorizontalFrameSize()
+			column.xPadding = max(column.xPadding, r.xPaddings[i][j])
 			column.fixedWidth = max(column.fixedWidth, style.GetWidth())
 
 			r.rowHeights[i] = max(r.rowHeights[i], style.GetHeight())
@@ -140,6 +143,7 @@ type resizer struct {
 
 	wrap         bool
 	borderColumn bool
+	xPaddings    [][]int // horizontal paddings
 	yPaddings    [][]int // vertical paddings
 
 	yOffset         int
@@ -356,7 +360,9 @@ func (r *resizer) expandRowHeights(colWidths []int) {
 				r.rowHeights[i] = 1 + r.yPaddingForCell(i, j)
 				continue
 			}
-			height := r.detectContentHeight(cell, colWidths[j]-r.xPaddingForCol(j)) + r.yPaddingForCell(i, j)
+			// Cells wrap at their own padding, which can be smaller than the
+			// widest one in the column.
+			height := r.detectContentHeight(cell, colWidths[j]-r.xPaddingForCell(i, j)) + r.yPaddingForCell(i, j)
 			r.rowHeights[i] = max(r.rowHeights[i], height)
 		}
 	}
@@ -433,7 +439,15 @@ func (r *resizer) xPaddingForCol(j int) int {
 	return r.columns[j].xPadding
 }
 
-// yPaddingForCell returns the horizontal padding for a cell.
+// xPaddingForCell returns the horizontal padding for a cell.
+func (r *resizer) xPaddingForCell(i, j int) int {
+	if i >= len(r.xPaddings) || j >= len(r.xPaddings[i]) {
+		return 0
+	}
+	return r.xPaddings[i][j]
+}
+
+// yPaddingForCell returns the vertical padding for a cell.
 func (r *resizer) yPaddingForCell(i, j int) int {
 	if i >= len(r.yPaddings) || j >= len(r.yPaddings[i]) {
 		return 0
