@@ -8,10 +8,12 @@ import (
 
 // Width returns the cell width of characters in the string. ANSI sequences are
 // ignored and characters wider than one cell (such as Chinese characters and
-// emojis) are appropriately measured.
+// emojis) are measured by display cells, not by byte or rune count. For
+// multiline strings, Width reports the widest line.
 //
-// You should use this instead of len(string) or len([]rune(string) as neither
-// will give you accurate results.
+// Width uses Unicode width rules, not measurements from the current terminal.
+// Terminals using a different width policy (for example, rendering East Asian
+// ambiguous characters as two cells) can display some strings at a different width.
 func Width(str string) (width int) {
 	for l := range strings.SplitSeq(str, "\n") {
 		w := ansi.StringWidth(l)
