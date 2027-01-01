@@ -3,6 +3,7 @@ package lipgloss
 import (
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/rivo/uniseg"
 )
 
@@ -201,7 +202,7 @@ func BenchmarkMaxRuneWidth(b *testing.B) {
 			b.Run("After", func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
-					_ = maxRuneWidth(tc.str)
+					_ = maxRuneWidth(tc.str, ansi.GraphemeWidth)
 				}
 			})
 		})

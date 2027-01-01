@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // HeaderRow denotes the header's row index used when rendering headers. Use
@@ -599,5 +598,5 @@ func (t *Table) truncateCell(cell string, rowIndex, colIndex int) string {
 	}
 
 	length := (cellWidth * height) - cellStyle.GetHorizontalPadding() - cellStyle.GetHorizontalMargins()
-	return ansi.Truncate(cell, length, "…")
+	return lipgloss.WidthMethod().Truncate(cell, length, "…")
 }

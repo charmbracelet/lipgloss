@@ -3,8 +3,6 @@ package lipgloss
 import (
 	"math"
 	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // Position represents a position along a horizontal or vertical axis. It's in
@@ -41,7 +39,8 @@ func Place(width, height int, hPos, vPos Position, str string, opts ...Whitespac
 // block of a given width. If the given width is shorter than the max width of
 // the string (measured by its longest line) this will be a noöp.
 func PlaceHorizontal(width int, pos Position, str string, opts ...WhitespaceOption) string {
-	lines, contentWidth := getLines(str)
+	m := WidthMethod()
+	lines, contentWidth := getLines(str, m)
 	gap := width - contentWidth
 
 	if gap <= 0 {
@@ -53,7 +52,7 @@ func PlaceHorizontal(width int, pos Position, str string, opts ...WhitespaceOpti
 	var b strings.Builder
 	for i, l := range lines {
 		// Is this line shorter than the longest line?
-		short := max(0, contentWidth-ansi.StringWidth(l))
+		short := max(0, contentWidth-m.StringWidth(l))
 
 		switch pos {
 		case Left:
@@ -97,7 +96,7 @@ func PlaceVertical(height int, pos Position, str string, opts ...WhitespaceOptio
 
 	ws := newWhitespace(opts...)
 
-	_, width := getLines(str)
+	width := Width(str)
 	emptyLine := ws.render(width)
 	b := strings.Builder{}
 

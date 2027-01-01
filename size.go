@@ -2,8 +2,6 @@ package lipgloss
 
 import (
 	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // Width returns the cell width of characters in the string. ANSI sequences are
@@ -13,8 +11,9 @@ import (
 // You should use this instead of len(string) or len([]rune(string) as neither
 // will give you accurate results.
 func Width(str string) (width int) {
+	m := WidthMethod()
 	for l := range strings.SplitSeq(str, "\n") {
-		w := ansi.StringWidth(l)
+		w := m.StringWidth(l)
 		if w > width {
 			width = w
 		}

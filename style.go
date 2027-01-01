@@ -524,7 +524,7 @@ func (s Style) Render(strs ...string) string {
 		lines := strings.Split(str, "\n")
 
 		for i := range lines {
-			lines[i] = ansi.Truncate(lines[i], maxWidth, "")
+			lines[i] = WidthMethod().Truncate(lines[i], maxWidth, "")
 		}
 
 		str = strings.Join(lines, "\n")
@@ -593,7 +593,7 @@ func (s Style) applyMargins(str string, inline bool) string {
 
 	// Top/bottom margin
 	if !inline {
-		_, width := getLines(str)
+		_, width := getLines(str, WidthMethod())
 		spaces := strings.Repeat(" ", width)
 
 		// Style each margin line on its own so the reset lands before the

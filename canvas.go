@@ -2,7 +2,6 @@ package lipgloss
 
 import (
 	uv "github.com/charmbracelet/ultraviolet"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // Canvas is a cell-buffer that can be used to compose and draw [uv.Drawable]s
@@ -24,7 +23,7 @@ var _ uv.Screen = (*Canvas)(nil)
 func NewCanvas(width, height int) *Canvas {
 	c := new(Canvas)
 	c.scr = uv.NewScreenBuffer(width, height)
-	c.scr.Method = ansi.GraphemeWidth
+	c.scr.Method = WidthMethod()
 	return c
 }
 
