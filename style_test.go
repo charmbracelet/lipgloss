@@ -110,6 +110,44 @@ func TestStrikethrough(t *testing.T) {
 	}
 }
 
+func TestReverseSpaces(t *testing.T) {
+	t.Parallel()
+
+	// Spaces are styled separately when underline or strikethrough is set,
+	// and must stay reversed along with the rest of the text.
+	tt := []struct {
+		style    Style
+		expected string
+	}{
+		{
+			NewStyle().Reverse(true).Underline(true),
+			"\x1b[4;7;4ma\x1b[m\x1b[4;7;4mb\x1b[m\x1b[7;4m \x1b[m\x1b[4;7;4mc\x1b[m",
+		},
+		{
+			NewStyle().Reverse(true).Underline(true).UnderlineSpaces(false),
+			"\x1b[4;7;4ma\x1b[m\x1b[4;7;4mb\x1b[m\x1b[7m \x1b[m\x1b[4;7;4mc\x1b[m",
+		},
+		{
+			NewStyle().Reverse(true).Strikethrough(true),
+			"\x1b[7;9ma\x1b[m\x1b[7;9mb\x1b[m\x1b[7;9m \x1b[m\x1b[7;9mc\x1b[m",
+		},
+		{
+			NewStyle().Reverse(true).Foreground(Color("4")).Underline(true),
+			"\x1b[4;7;34;4ma\x1b[m\x1b[4;7;34;4mb\x1b[m\x1b[7;34;4m \x1b[m\x1b[4;7;34;4mc\x1b[m",
+		},
+	}
+
+	for i, tc := range tt {
+		s := tc.style.SetString("ab c")
+		res := s.Render()
+		if res != tc.expected {
+			t.Errorf("Test %d, expected:\n`%q`\n\nActual output:\n`%q`\n\n",
+				i, tc.expected,
+				res)
+		}
+	}
+}
+
 func TestStyleRender(t *testing.T) {
 	t.Parallel()
 
