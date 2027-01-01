@@ -1,6 +1,7 @@
 package lipgloss
 
 import (
+	"math"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -77,6 +78,10 @@ func alignTextVertical(str string, pos Position, height int, _ *ansi.Style) stri
 		return strings.Repeat("\n", topPadding) + str + strings.Repeat("\n", bottomPadding)
 	case Bottom:
 		return strings.Repeat("\n", height-strHeight) + str
+	default: // Somewhere in the middle
+		gap := height - strHeight
+		// Clamp so a NaN position cannot give a negative Repeat count.
+		top := min(max(int(math.Round(float64(gap)*pos.value())), 0), gap)
+		return strings.Repeat("\n", top) + str + strings.Repeat("\n", gap-top)
 	}
-	return str
 }
