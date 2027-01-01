@@ -11,7 +11,7 @@ import (
 // Wrap wraps the given string to the given width, preserving ANSI styles and links.
 func Wrap(s string, width int, breakpoints string) string {
 	var buf bytes.Buffer
-	s = ansi.Wrap(s, width, breakpoints)
+	s = WidthMethod().Wrap(s, width, breakpoints)
 	// The writer only inserts resets around newlines, so the output is
 	// the same length as the input plus a little. Size it once.
 	buf.Grow(len(s) + len(s)/8)

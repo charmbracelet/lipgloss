@@ -2,8 +2,6 @@ package lipgloss
 
 import (
 	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // whitespace is a whitespace renderer.
@@ -27,6 +25,7 @@ func (w whitespace) render(width int) string {
 		w.chars = " "
 	}
 
+	m := WidthMethod()
 	r := []rune(w.chars)
 	j := 0
 	b := strings.Builder{}
@@ -37,7 +36,7 @@ func (w whitespace) render(width int) string {
 		// Measure the width of the rune we just wrote, ensuring we always
 		// make progress to avoid infinite loops with zero-width characters
 		// like tabs.
-		runeWidth := ansi.StringWidth(string(r[j]))
+		runeWidth := m.StringWidth(string(r[j]))
 		if runeWidth < 1 {
 			runeWidth = 1
 		}
@@ -50,7 +49,7 @@ func (w whitespace) render(width int) string {
 
 	// Fill any extra gaps white spaces. This might be necessary if any runes
 	// are more than one cell wide, which could leave a one-rune gap.
-	short := width - ansi.StringWidth(b.String())
+	short := width - m.StringWidth(b.String())
 	if short > 0 {
 		b.WriteString(strings.Repeat(" ", short))
 	}

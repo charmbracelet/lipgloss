@@ -627,13 +627,13 @@ func (s Style) getAsTransform(propKey) func(string) string {
 
 // Split a string into lines, additionally returning the size of the widest
 // line.
-func getLines(s string) (lines []string, widest int) {
+func getLines(s string, m ansi.Method) (lines []string, widest int) {
 	s = strings.ReplaceAll(s, "\t", "    ")
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	lines = strings.Split(s, "\n")
 
 	for _, l := range lines {
-		w := ansi.StringWidth(l)
+		w := m.StringWidth(l)
 		if widest < w {
 			widest = w
 		}

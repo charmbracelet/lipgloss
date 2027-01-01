@@ -3,8 +3,6 @@ package lipgloss
 import (
 	"math"
 	"strings"
-
-	"github.com/charmbracelet/x/ansi"
 )
 
 // JoinHorizontal is a utility function for horizontally joining two
@@ -33,6 +31,8 @@ func JoinHorizontal(pos Position, strs ...string) string {
 		return strs[0]
 	}
 
+	m := WidthMethod()
+
 	var (
 		// Groups of strings broken into multiple lines
 		blocks = make([][]string, len(strs))
@@ -46,7 +46,7 @@ func JoinHorizontal(pos Position, strs ...string) string {
 
 	// Break text blocks into lines and get max widths for each text block
 	for i, str := range strs {
-		blocks[i], maxWidths[i] = getLines(str)
+		blocks[i], maxWidths[i] = getLines(str, m)
 		if len(blocks[i]) > maxHeight {
 			maxHeight = len(blocks[i])
 		}
@@ -85,7 +85,7 @@ func JoinHorizontal(pos Position, strs ...string) string {
 			b.WriteString(block[i])
 
 			// Also make lines the same length
-			b.WriteString(strings.Repeat(" ", maxWidths[j]-ansi.StringWidth(block[i])))
+			b.WriteString(strings.Repeat(" ", maxWidths[j]-m.StringWidth(block[i])))
 		}
 		if i < len(blocks[0])-1 {
 			b.WriteRune('\n')
@@ -121,6 +121,8 @@ func JoinVertical(pos Position, strs ...string) string {
 		return strs[0]
 	}
 
+	m := WidthMethod()
+
 	var (
 		blocks   = make([][]string, len(strs))
 		maxWidth int
@@ -128,7 +130,7 @@ func JoinVertical(pos Position, strs ...string) string {
 
 	for i := range strs {
 		var w int
-		blocks[i], w = getLines(strs[i])
+		blocks[i], w = getLines(strs[i], m)
 		if w > maxWidth {
 			maxWidth = w
 		}
@@ -137,7 +139,7 @@ func JoinVertical(pos Position, strs ...string) string {
 	var b strings.Builder
 	for i, block := range blocks {
 		for j, line := range block {
-			w := maxWidth - ansi.StringWidth(line)
+			w := maxWidth - m.StringWidth(line)
 
 			switch pos {
 			case Left:

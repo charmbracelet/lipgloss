@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/clipperhouse/displaywidth"
 	"github.com/rivo/uniseg"
 )
 
@@ -59,7 +58,7 @@ func (b Border) GetLeftSize() int {
 
 func getBorderEdgeWidth(borderParts ...string) (maxWidth int) {
 	for _, piece := range borderParts {
-		maxWidth = max(maxWidth, maxRuneWidth(piece))
+		maxWidth = max(maxWidth, maxRuneWidth(piece, WidthMethod()))
 	}
 	return maxWidth
 }
@@ -350,20 +349,21 @@ func (s Style) applyBorder(str string) string {
 		return str
 	}
 
-	lines, width := getLines(str)
+	m := WidthMethod()
+	lines, width := getLines(str, m)
 
 	if hasLeft {
 		if border.Left == "" {
 			border.Left = " "
 		}
-		width += maxRuneWidth(border.Left)
+		width += maxRuneWidth(border.Left, m)
 	}
 
 	if hasRight {
 		if border.Right == "" {
 			border.Right = " "
 		}
-		width += maxRuneWidth(border.Right)
+		width += maxRuneWidth(border.Right, m)
 	}
 
 	// If corners should be rendered but are set with the empty string, fill them
@@ -436,7 +436,7 @@ func (s Style) applyBorder(str string) string {
 
 	// Render top
 	if hasTop {
-		top := renderHorizontalEdge(border.TopLeft, border.Top, border.TopRight, width)
+		top := renderHorizontalEdge(border.TopLeft, border.Top, border.TopRight, width, m)
 		if blend != nil {
 			out.WriteString(s.styleBorderBlend(top, blend.topGradient, topBG))
 		} else {
@@ -445,17 +445,17 @@ func (s Style) applyBorder(str string) string {
 		out.WriteRune('\n')
 	}
 
-	leftRunes := []rune(border.Left)
+	leftRunes := sideClusters(border.Left, m)
 	leftIndex := 0
 
-	rightRunes := []rune(border.Right)
+	rightRunes := sideClusters(border.Right, m)
 	rightIndex := 0
 
 	// Render sides
 	var r string
 	for i, l := range lines {
 		if hasLeft {
-			r = string(leftRunes[leftIndex])
+			r = leftRunes[leftIndex]
 			leftIndex++
 			if leftIndex >= len(leftRunes) {
 				leftIndex = 0
@@ -468,7 +468,7 @@ func (s Style) applyBorder(str string) string {
 		}
 		out.WriteString(l)
 		if hasRight {
-			r = string(rightRunes[rightIndex])
+			r = rightRunes[rightIndex]
 			rightIndex++
 			if rightIndex >= len(rightRunes) {
 				rightIndex = 0
@@ -486,7 +486,7 @@ func (s Style) applyBorder(str string) string {
 
 	// Render bottom
 	if hasBottom {
-		bottom := renderHorizontalEdge(border.BottomLeft, border.Bottom, border.BottomRight, width)
+		bottom := renderHorizontalEdge(border.BottomLeft, border.Bottom, border.BottomRight, width, m)
 		out.WriteRune('\n')
 		if blend != nil {
 			out.WriteString(s.styleBorderBlend(bottom, blend.bottomGradient, bottomBG))
@@ -499,34 +499,23 @@ func (s Style) applyBorder(str string) string {
 }
 
 // Render the horizontal (top or bottom) portion of a border.
-func renderHorizontalEdge(left, middle, right string, width int) string {
+func renderHorizontalEdge(left, middle, right string, width int, m ansi.Method) string {
 	if middle == "" {
 		middle = " "
 	}
-
-	leftWidth := ansi.StringWidth(left)
-	rightWidth := ansi.StringWidth(right)
-
-	runes := []rune(middle)
-	j := 0
+	pieces := clusters(middle)
+	widths := make([]int, len(pieces))
+	for i, c := range pieces {
+		widths[i] = max(1, m.StringWidth(c))
+	}
 
 	out := strings.Builder{}
 	out.WriteString(left)
-
-	for i := 0; i < width-leftWidth-rightWidth; {
-		r := runes[j]
-		out.WriteRune(r)
-		runeWidth := ansi.StringWidth(string(r))
-		if runeWidth < 1 {
-			runeWidth = 1
-		}
-		i += runeWidth
-		j++
-		if j >= len(runes) {
-			j = 0
-		}
+	gap := width - m.StringWidth(left) - m.StringWidth(right)
+	for i := 0; gap > 0; i = (i + 1) % len(pieces) {
+		out.WriteString(pieces[i])
+		gap -= widths[i]
 	}
-
 	out.WriteString(right)
 	return out.String()
 }
@@ -569,21 +558,37 @@ func (s Style) styleBorderBlend(border string, fg []color.Color, bg color.Color)
 	return out.String()
 }
 
-func maxRuneWidth(str string) int {
-	switch len(str) {
-	case 0:
-		return 0
-	case 1:
-		return displaywidth.String(str)
-	}
-
+func maxRuneWidth(str string, m ansi.Method) int {
 	var width int
-
-	g := displaywidth.StringGraphemes(str)
-	for g.Next() {
-		width = max(width, g.Width())
+	for _, c := range clusters(str) {
+		width = max(width, m.StringWidth(c))
 	}
 	return width
+}
+
+// clusters splits a string into the characters a reader sees, so that an emoji
+// made of several runes stays whole.
+func clusters(str string) []string {
+	var out []string
+	for len(str) > 0 {
+		c, _ := ansi.FirstGraphemeCluster(str, ansi.GraphemeWidth)
+		out = append(out, c)
+		str = str[len(c):]
+	}
+	return out
+}
+
+// sideClusters splits the side of a border into the piece for each row, all as
+// wide as the widest.
+func sideClusters(side string, m ansi.Method) []string {
+	pieces := clusters(side)
+	width := maxRuneWidth(side, m)
+	for i, c := range pieces {
+		if pad := width - m.StringWidth(c); pad > 0 {
+			pieces[i] = c + strings.Repeat(" ", pad)
+		}
+	}
+	return pieces
 }
 
 func getFirstRuneAsString(str string) string {
