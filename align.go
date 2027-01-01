@@ -1,6 +1,7 @@
 package lipgloss
 
 import (
+	"math"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -27,10 +28,19 @@ func alignTextHorizontal(str string, pos Position, width int, style *ansi.Style)
 					s = style.Styled(s)
 				}
 				l = s + l
-			case Center:
-				// Note: remainder goes on the right.
-				left := shortAmount / 2       //nolint:mnd
-				right := left + shortAmount%2 //nolint:mnd
+			case Left:
+				s := strings.Repeat(" ", shortAmount)
+				if style != nil {
+					s = style.Styled(s)
+				}
+				l += s
+			default:
+				// Keep the extra cell on the right for centered text.
+				left := shortAmount / 2 //nolint:mnd
+				if pos != Center {
+					left = min(max(int(math.Round(float64(shortAmount)*pos.value())), 0), shortAmount)
+				}
+				right := shortAmount - left
 
 				leftSpaces := strings.Repeat(" ", left)
 				rightSpaces := strings.Repeat(" ", right)
@@ -40,12 +50,6 @@ func alignTextHorizontal(str string, pos Position, width int, style *ansi.Style)
 					rightSpaces = style.Styled(rightSpaces)
 				}
 				l = leftSpaces + l + rightSpaces
-			default: // Left
-				s := strings.Repeat(" ", shortAmount)
-				if style != nil {
-					s = style.Styled(s)
-				}
-				l += s
 			}
 		}
 
