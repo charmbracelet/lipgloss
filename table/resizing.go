@@ -99,6 +99,10 @@ func (t *Table) resize(headers []string, rows [][]string) {
 
 			r.rowHeights[i] = max(r.rowHeights[i], style.GetHeight())
 			r.yPaddings[i][j] = style.GetVerticalFrameSize()
+			if rowIndex == HeaderRow {
+				// Headers always need one line plus their frame, regardless of Wrap.
+				r.rowHeights[i] = max(r.rowHeights[i], 1+r.yPaddings[i][j])
+			}
 		}
 	}
 
@@ -350,12 +354,10 @@ func (r *resizer) expandRowHeights(colWidths []int) {
 	hasHeaders := len(r.headers) > 0
 
 	for i, row := range r.allRows {
+		if hasHeaders && i == 0 {
+			continue
+		}
 		for j, cell := range row {
-			// NOTE(@andreynering): Headers always have a height of 1 (+ padding), even when wrap is enabled.
-			if hasHeaders && i == 0 {
-				r.rowHeights[i] = 1 + r.yPaddingForCell(i, j)
-				continue
-			}
 			height := r.detectContentHeight(cell, colWidths[j]-r.xPaddingForCol(j)) + r.yPaddingForCell(i, j)
 			r.rowHeights[i] = max(r.rowHeights[i], height)
 		}

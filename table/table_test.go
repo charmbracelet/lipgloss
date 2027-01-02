@@ -22,6 +22,28 @@ var TableStyle = func(row, col int) lipgloss.Style {
 	}
 }
 
+func TestHeaderHeightUsesTallestCell(t *testing.T) {
+	const want = `┌──┬────┐
+│  │Name│
+│ID│    │
+│  │    │
+├──┼────┤
+│1 │Ada │
+└──┴────┘`
+	for _, wrap := range []bool{true, false} {
+		table := New().Headers("ID", "Name").Row("1", "Ada").Wrap(wrap).
+			StyleFunc(func(row, col int) lipgloss.Style {
+				if row == HeaderRow && col == 0 {
+					return lipgloss.NewStyle().Padding(1, 0)
+				}
+				return lipgloss.NewStyle()
+			})
+		if got := table.String(); got != want {
+			t.Errorf("Wrap(%t) got:\n%s\nwant:\n%s", wrap, got, want)
+		}
+	}
+}
+
 func TestHeaderPaddingIsLocalToRender(t *testing.T) {
 	labels := []string{"Name", "Status"}
 	table := New().Headers(labels[:1]...).Row("Ada", "Ready")
