@@ -1981,3 +1981,23 @@ func TestTableMissingCellsMatchEmptyCells(t *testing.T) {
 		})
 	}
 }
+
+func TestTableNegativeYOffset(t *testing.T) {
+	newTable := func() *Table {
+		return New().
+			Border(lipgloss.NormalBorder()).
+			StyleFunc(TableStyle).
+			Headers("LANGUAGE", "FORMAL", "INFORMAL").
+			Row("Chinese", "Nǐn hǎo", "Nǐ hǎo").
+			Row("French", "Bonjour", "Salut").
+			Height(8)
+	}
+
+	// #727: a negative offset was passed straight to the row slice and
+	// panicked while rendering. It is clamped to zero.
+	got := newTable().YOffset(-1).String()
+	want := newTable().YOffset(0).String()
+	if got != want {
+		t.Fatalf("YOffset(-1) should render as YOffset(0):\n got: %q\nwant: %q", got, want)
+	}
+}
