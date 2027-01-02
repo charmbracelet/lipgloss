@@ -287,7 +287,7 @@ type borderBlend struct {
 
 func (s Style) borderBlend(width, height int, colors ...color.Color) *borderBlend {
 	gradient := Blend1D(
-		(height+width+2)*2,
+		(height+width)*2,
 		colors...,
 	)
 	if len(gradient) == 0 {
@@ -314,9 +314,9 @@ func (s Style) borderBlend(width, height int, colors ...color.Color) *borderBlen
 	}
 
 	blend := &borderBlend{
-		topGradient:    getFromOffset(width + 2),
+		topGradient:    getFromOffset(width),
 		rightGradient:  getFromOffset(height),
-		bottomGradient: getFromOffset(width + 2),
+		bottomGradient: getFromOffset(width),
 		leftGradient:   getFromOffset(height),
 	}
 
@@ -555,8 +555,9 @@ func (s Style) styleBorderBlend(border string, fg []color.Color, bg color.Color)
 	gr := uniseg.NewGraphemes(border)
 	for gr.Next() {
 		style = style[:0]
-		if fg[i] != noColor {
-			style = style.ForegroundColor(fg[i])
+		j := min(i, len(fg)-1)
+		if j >= 0 && fg[j] != noColor {
+			style = style.ForegroundColor(fg[j])
 		}
 		if bg != noColor {
 			style = style.BackgroundColor(bg)

@@ -1,6 +1,8 @@
 package lipgloss
 
 import (
+	"image/color"
+	"slices"
 	"testing"
 
 	"github.com/rivo/uniseg"
@@ -221,6 +223,40 @@ func maxRuneWidthOld(str string) int {
 	}
 
 	return width
+}
+
+func TestBorderBlendCoversPerimeter(t *testing.T) {
+	t.Parallel()
+
+	const width, height = 5, 3
+	red, blue := Color("#ff0000"), Color("#0000ff")
+	blend := NewStyle().borderBlend(width, height, red, blue)
+	if blend == nil {
+		t.Fatal("borderBlend returned nil")
+	}
+
+	want := Blend1D((width+height)*2, red, blue)
+	check := func(name string, got, want []color.Color) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s gradient length = %d, want %d", name, len(got), len(want))
+		}
+		for i := range want {
+			expectColorMatches(t, got[i], want[i])
+		}
+	}
+
+	top := want[:width]
+	right := want[width : width+height]
+	bottom := slices.Clone(want[width+height : 2*width+height])
+	slices.Reverse(bottom)
+	left := slices.Clone(want[2*width+height:])
+	slices.Reverse(left)
+
+	check("top", blend.topGradient, top)
+	check("right", blend.rightGradient, right)
+	check("bottom", blend.bottomGradient, bottom)
+	check("left", blend.leftGradient, left)
 }
 
 func TestBorderForegroundBlendNil(t *testing.T) {
