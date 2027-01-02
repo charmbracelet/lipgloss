@@ -132,14 +132,6 @@ func (t *Tree) Offset(start, end int) *Tree {
 		end = 0
 	}
 
-	length := t.children.Length()
-	if start > length {
-		start = length
-	}
-	if end > length {
-		end = length
-	}
-
 	t.offset[0] = start
 	t.offset[1] = end
 	return t
@@ -370,8 +362,11 @@ func (t *Tree) Width(width int) *Tree {
 
 // Children returns the children of a node.
 func (t *Tree) Children() Children {
+	length := t.children.Length()
+	start := min(t.offset[0], length)
+	end := length - min(t.offset[1], length)
 	var data []Node
-	for i := t.offset[0]; i < t.children.Length()-t.offset[1]; i++ {
+	for i := start; i < end; i++ {
 		data = append(data, t.children.At(i))
 	}
 	return NodeChildren(data)

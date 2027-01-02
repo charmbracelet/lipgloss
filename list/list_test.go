@@ -393,6 +393,16 @@ func TestListStyleNilFuncs(t *testing.T) {
 	}
 }
 
+func TestListOffsetBeforeItems(t *testing.T) {
+	t.Parallel()
+
+	before := list.New().Offset(1, 1).Items("A", "B", "C", "D")
+	after := list.New("A", "B", "C", "D").Offset(1, 1)
+
+	assertEqual(t, "• B\n• C", before.String())
+	assertEqual(t, after.String(), before.String())
+}
+
 // assertEqual verifies the strings are equal, assuming its terminal output.
 func assertEqual(tb testing.TB, expected, got string) {
 	tb.Helper()

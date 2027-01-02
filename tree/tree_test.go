@@ -1,6 +1,7 @@
 package tree_test
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -588,6 +589,69 @@ func TestTreeOffsetClampsNegative(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("Offset(-5,-5) should still show %q, got:\n%s", want, got)
 		}
+	}
+}
+
+func TestTreeOffsetBeforeChild(t *testing.T) {
+	tests := []struct {
+		name string
+		tree *tree.Tree
+		want []string
+	}{
+		{
+			name: "offset before children",
+			tree: tree.New().Offset(1, 1).Child("a", "b", "c", "d"),
+			want: []string{"b", "c"},
+		},
+		{
+			name: "offset before adding more children",
+			tree: tree.New().Child("a").Offset(2, 1).Child("b", "c", "d", "e"),
+			want: []string{"c", "d"},
+		},
+		{
+			name: "start offset exceeds length",
+			tree: tree.New().Offset(10, 0).Child("a", "b"),
+			want: nil,
+		},
+		{
+			name: "end offset exceeds length",
+			tree: tree.New().Offset(0, 10).Child("a", "b"),
+			want: nil,
+		},
+		{
+			name: "combined offsets exceed length",
+			tree: tree.New().Offset(2, 2).Child("a", "b", "c"),
+			want: nil,
+		},
+		{
+			name: "max int start offset",
+			tree: tree.New().Offset(math.MaxInt, 0).Child("a", "b"),
+			want: nil,
+		},
+		{
+			name: "max int end offset",
+			tree: tree.New().Offset(0, math.MaxInt).Child("a", "b"),
+			want: nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			children := tc.tree.Children()
+			var got []string
+			for i := range children.Length() {
+				got = append(got, children.At(i).Value())
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Children() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+
+	before := tree.New().Offset(1, 1).Child("a", "b", "c", "d").String()
+	after := tree.New().Child("a", "b", "c", "d").Offset(1, 1).String()
+	if before != after {
+		t.Errorf("Offset before Child rendered:\n%s\nwant:\n%s", before, after)
 	}
 }
 
