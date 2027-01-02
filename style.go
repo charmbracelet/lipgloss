@@ -1,6 +1,8 @@
 package lipgloss
 
 import (
+	"fmt"
+	"hash/crc32"
 	"image/color"
 	"strings"
 	"unicode"
@@ -420,6 +422,16 @@ func (s Style) Render(strs ...string) string {
 	{
 		var b strings.Builder
 
+		// Open and close the link on every line so that it doesn't leak into
+		// padding, borders, or blocks placed beside this one.
+		var linkStart, linkEnd string
+		if len(link) > 0 {
+			if strings.Contains(str, "\n") {
+				linkParams = ensureLinkID(linkParams, str)
+			}
+			linkStart, linkEnd = ansi.SetHyperlink(link, linkParams), ansi.ResetHyperlink()
+		}
+
 		isFirst := true
 		for line := range strings.SplitSeq(str, "\n") {
 			if isFirst {
@@ -427,6 +439,7 @@ func (s Style) Render(strs ...string) string {
 			} else {
 				b.WriteRune('\n')
 			}
+			b.WriteString(linkStart)
 			if useSpaceStyler {
 				// Look for spaces and apply a different styler, while passing
 				// through any ANSI escape sequences already present in the line
@@ -454,13 +467,10 @@ func (s Style) Render(strs ...string) string {
 			} else {
 				b.WriteString(te.Styled(line))
 			}
+			b.WriteString(linkEnd)
 		}
 
 		str = b.String()
-
-		if len(link) > 0 {
-			str = ansi.SetHyperlink(link, linkParams) + str + ansi.ResetHyperlink()
-		}
 	}
 
 	// Padding
@@ -540,6 +550,22 @@ func (s Style) Render(strs ...string) string {
 	}
 
 	return str
+}
+
+// ensureLinkID returns params with an id derived from the link's text, unless
+// params already has one. Terminals use the id to treat separate hyperlink
+// sequences, such as the lines of a multi-line link, as a single link.
+func ensureLinkID(params, text string) string {
+	for param := range strings.SplitSeq(params, ":") {
+		if strings.HasPrefix(param, "id=") {
+			return params
+		}
+	}
+	id := fmt.Sprintf("id=%d", crc32.ChecksumIEEE([]byte(text)))
+	if params == "" {
+		return id
+	}
+	return params + ":" + id
 }
 
 // isSpaceSequence reports whether the given grapheme consists solely of

@@ -674,6 +674,27 @@ func TestHyperlinkReplacement(t *testing.T) {
 	}
 }
 
+func TestHyperlinkMultiline(t *testing.T) {
+	t.Parallel()
+
+	// Each line must open and close the link itself, so that it doesn't leak
+	// past the text, and share an id, so that terminals treat it as one link.
+	s := NewStyle().Hyperlink("https://example.com")
+	expected := "\x1b]8;id=4010250491;https://example.com\x07a\x1b]8;;\x07\n" +
+		"\x1b]8;id=4010250491;https://example.com\x07b\x1b]8;;\x07"
+	if res := s.Render("a\nb"); res != expected {
+		t.Errorf("expected:\n%q\n\nactual:\n%q", expected, res)
+	}
+
+	// An id set by the caller is kept.
+	s = NewStyle().Hyperlink("https://example.com", "id=1")
+	expected = "\x1b]8;id=1;https://example.com\x07a\x1b]8;;\x07\n" +
+		"\x1b]8;id=1;https://example.com\x07b\x1b]8;;\x07"
+	if res := s.Render("a\nb"); res != expected {
+		t.Errorf("expected:\n%q\n\nactual:\n%q", expected, res)
+	}
+}
+
 func TestUnsetHyperlink(t *testing.T) {
 	tests := []struct {
 		name     string
