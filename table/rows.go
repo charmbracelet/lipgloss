@@ -130,8 +130,22 @@ func DataToMatrix(data Data) [][]string {
 // Reserve empty cells for columns that only have a header, without reading
 // beyond the columns provided by the data source.
 func dataToMatrix(data Data, minColumns int) (rows [][]string) {
-	numRows := data.Rows()
 	numCols := data.Columns()
+	if filter, ok := data.(*Filter); ok && filter.filter != nil {
+		for i := range filter.data.Rows() {
+			if !filter.filter(i) {
+				continue
+			}
+			row := make([]string, max(numCols, minColumns))
+			for j := range numCols {
+				row[j] = filter.data.At(i, j)
+			}
+			rows = append(rows, row)
+		}
+		return rows
+	}
+
+	numRows := data.Rows()
 	rows = make([][]string, numRows)
 
 	for i := range numRows {

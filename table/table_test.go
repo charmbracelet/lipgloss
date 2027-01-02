@@ -690,6 +690,27 @@ func TestFilter(t *testing.T) {
 	golden.RequireEqual(t, []byte(table.String()))
 }
 
+func TestDataToMatrixFilterCallsPredicateOncePerRow(t *testing.T) {
+	data := NewStringData().
+		Item("A", "1").
+		Item("B", "2").
+		Item("C", "3")
+
+	calls := 0
+	filter := NewFilter(data).Filter(func(row int) bool {
+		calls++
+		return row%2 == 0
+	})
+
+	got := DataToMatrix(filter)
+	if calls != data.Rows() {
+		t.Errorf("predicate called %d times, want %d", calls, data.Rows())
+	}
+	if len(got) != 2 || got[0][0] != "A" || got[1][0] != "C" {
+		t.Errorf("unexpected matrix: %q", got)
+	}
+}
+
 func TestFilterInverse(t *testing.T) {
 	data := NewStringData().
 		Item("Chinese", "Nǐn hǎo", "Nǐ hǎo").
