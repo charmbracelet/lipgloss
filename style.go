@@ -410,8 +410,10 @@ func (s Style) Render(strs ...string) string {
 	width -= horizontalBorderSize
 	height -= verticalBorderSize
 
-	// Word wrap
-	if !inline && width > 0 {
+	// Inline text ignores the block width for both wrapping and alignment.
+	if inline {
+		width = 0
+	} else if width > 0 {
 		wrapAt := width - leftPadding - rightPadding
 		str = Wrap(str, wrapAt, "")
 	}
