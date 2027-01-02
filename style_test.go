@@ -458,6 +458,13 @@ func TestStyleValue(t *testing.T) {
 func TestCustomPaddingChar(t *testing.T) {
 	s := NewStyle().Padding(0, 3).PaddingChar('x')
 	requireEqual(t, "xxxTESTxxx", s.Render("TEST"))
+
+	t.Run("UnsetPaddingChar", func(t *testing.T) {
+		requireEqual(t, "   TEST   ", s.UnsetPaddingChar().Render("TEST"))
+	})
+	t.Run("UnsetPadding", func(t *testing.T) {
+		requireEqual(t, "   TEST   ", s.UnsetPadding().Padding(0, 3).Render("TEST"))
+	})
 }
 
 func TestTabConversion(t *testing.T) {
