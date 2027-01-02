@@ -7,6 +7,24 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+type measuredLine struct {
+	text  string
+	width int
+}
+
+// Keep each line's cell width so padding doesn't need to measure it again.
+func measureBlock(s string) ([]measuredLine, int) {
+	s = normalizeLines(s)
+	lines := make([]measuredLine, 0, Height(s))
+	widest := 0
+	for text := range strings.SplitSeq(s, "\n") {
+		width := ansi.StringWidth(text)
+		lines = append(lines, measuredLine{text: text, width: width})
+		widest = max(widest, width)
+	}
+	return lines, widest
+}
+
 // JoinHorizontal is a utility function for horizontally joining two
 // potentially multi-lined strings along a vertical axis. The first argument is
 // the position, with 0 being all the way at the top and 1 being all the way
@@ -33,62 +51,38 @@ func JoinHorizontal(pos Position, strs ...string) string {
 		return strs[0]
 	}
 
-	var (
-		// Groups of strings broken into multiple lines
-		blocks = make([][]string, len(strs))
-
-		// Max line widths for the above text blocks
-		maxWidths = make([]int, len(strs))
-
-		// Height of the tallest block
-		maxHeight int
-	)
-
-	// Break text blocks into lines and get max widths for each text block
+	type horizontalBlock struct {
+		lines  []measuredLine
+		width  int
+		offset int
+	}
+	blocks := make([]horizontalBlock, len(strs))
+	var maxHeight, inputBytes int
 	for i, str := range strs {
-		blocks[i], maxWidths[i] = getLines(str)
-		if len(blocks[i]) > maxHeight {
-			maxHeight = len(blocks[i])
-		}
+		inputBytes += len(str)
+		blocks[i].lines, blocks[i].width = measureBlock(str)
+		maxHeight = max(maxHeight, len(blocks[i].lines))
 	}
 
-	// Add extra lines to make each side the same height
+	// Offset shorter blocks instead of allocating rows of blank lines.
 	for i := range blocks {
-		if len(blocks[i]) >= maxHeight {
-			continue
-		}
-
-		extraLines := make([]string, maxHeight-len(blocks[i]))
-
-		switch pos {
-		case Top:
-			blocks[i] = append(blocks[i], extraLines...)
-
-		case Bottom:
-			blocks[i] = append(extraLines, blocks[i]...)
-
-		default: // Somewhere in the middle
-			n := len(extraLines)
-			split := int(math.Round(float64(n) * pos.value()))
-			top := n - split
-			bottom := n - top
-
-			blocks[i] = append(extraLines[top:], blocks[i]...)
-			blocks[i] = append(blocks[i], extraLines[bottom:]...)
-		}
+		gap := maxHeight - len(blocks[i].lines)
+		blocks[i].offset = int(math.Round(float64(gap) * pos.value()))
 	}
 
-	// Merge lines
 	var b strings.Builder
-	for i := range blocks[0] { // remember, all blocks have the same number of members now
-		for j, block := range blocks {
-			b.WriteString(block[i])
-
-			// Also make lines the same length
-			b.WriteString(strings.Repeat(" ", maxWidths[j]-ansi.StringWidth(block[i])))
+	b.Grow(inputBytes)
+	for row := range maxHeight {
+		if row > 0 {
+			b.WriteByte('\n')
 		}
-		if i < len(blocks[0])-1 {
-			b.WriteRune('\n')
+		for _, block := range blocks {
+			var line measuredLine
+			if i := row - block.offset; i >= 0 && i < len(block.lines) {
+				line = block.lines[i]
+			}
+			b.WriteString(line.text)
+			b.WriteString(strings.Repeat(" ", block.width-line.width))
 		}
 	}
 
@@ -121,36 +115,33 @@ func JoinVertical(pos Position, strs ...string) string {
 		return strs[0]
 	}
 
-	var (
-		blocks   = make([][]string, len(strs))
-		maxWidth int
-	)
-
-	for i := range strs {
+	blocks := make([][]measuredLine, len(strs))
+	var maxWidth, inputBytes int
+	for i, str := range strs {
+		inputBytes += len(str)
 		var w int
-		blocks[i], w = getLines(strs[i])
-		if w > maxWidth {
-			maxWidth = w
-		}
+		blocks[i], w = measureBlock(str)
+		maxWidth = max(maxWidth, w)
 	}
 
 	var b strings.Builder
+	b.Grow(inputBytes)
 	for i, block := range blocks {
 		for j, line := range block {
-			w := maxWidth - ansi.StringWidth(line)
+			w := maxWidth - line.width
 
 			switch pos {
 			case Left:
-				b.WriteString(line)
+				b.WriteString(line.text)
 				b.WriteString(strings.Repeat(" ", w))
 
 			case Right:
 				b.WriteString(strings.Repeat(" ", w))
-				b.WriteString(line)
+				b.WriteString(line.text)
 
 			default: // Somewhere in the middle
 				if w < 1 {
-					b.WriteString(line)
+					b.WriteString(line.text)
 					break
 				}
 
@@ -159,7 +150,7 @@ func JoinVertical(pos Position, strs ...string) string {
 				left := w - right
 
 				b.WriteString(strings.Repeat(" ", left))
-				b.WriteString(line)
+				b.WriteString(line.text)
 				b.WriteString(strings.Repeat(" ", right))
 			}
 
